@@ -2,6 +2,7 @@
 spinner shows meanwhile), the Privacy & Terms kit, the bridge to the JavaScript engines, then the page for the address
 in the browser bar."""
 import anvil.server
+from anvil.js import window
 
 from . import legal, router, rs, state
 from . import session_guard
@@ -15,4 +16,7 @@ rs.setup()
 state.set_me(anvil.server.call("get_me"))
 if state.me():
     legal.refresh_soon()
+from . import lifetime  # $34 lifetime gate: free until the App Secret stripe_secret_key is set
+lifetime.handle_return()
+window.RS_GATE = lifetime.gate   # rs-screens.js asks before batch export and the paid caption styles (True while off)
 router.start()

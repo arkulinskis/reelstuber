@@ -4,6 +4,14 @@
    Also RS.startProject / RS.startSample (from web/pages/home.html): open a video, make the project, go to it. */
 (function () {
   var esc = UI.esc;
+  /* $34 lifetime access: startup.py sets window.RS_GATE = lifetime.gate (True while the gate is off; otherwise it shows
+     the offer and says False). A Python call that waits on the server comes back as a Promise. */
+  RS.PAID_CAPS = { boxed: 1, minimal: 1, neon: 1, comic: 1 };   // server: Studio.FREE_CAP_STYLES are the others
+  RS.lifetimeGate = function (feature, run) {
+    var ok = window.RS_GATE ? window.RS_GATE(feature) : true;
+    if (ok === true) { run(); return; }
+    Promise.resolve(ok).then(function (yes) { if (yes) run(); }, function () { run(); });
+  };
   function prettyName(name) {
     return String(name || 'My video').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'My video';
   }
@@ -669,6 +677,9 @@
     function exportAll(only) {
       var list = Array.isArray(only) ? only : P.clips.filter(function (c) { return c.status !== 'exported'; });
       if (!list.length) return;
+      RS.lifetimeGate('Batch export', function () { exportList(list); });
+    }
+    function exportList(list) {
       var signal = { aborted: false };
       var m = UI.modal('<h2>Export ' + UI.plural(list.length, 'reel') + '</h2><p class="muted">Each reel plays through once while it records, so this takes about as long as the clips. Keep this tab open.</p>' +
         '<label class="ui-field"><span>Quality</span><select data-q><option value="1080">Full HD (1080p)</option><option value="720">Faster (720p)</option></select></label>' +
@@ -1646,10 +1657,16 @@
       if (t.closest('[data-export]')) { doExport(); return; }
       if ((b = t.closest('[data-nudge]'))) { var p = b.getAttribute('data-nudge').split(','), d = +p[1]; if (p[0] === 's') setRange(C.start + d, C.end); else setRange(C.start, C.end + d);
         if (player) RS.seek(M.el, p[0] === 's' ? C.start : Math.max(C.start, C.end - 1.5)).then(player.draw); return; }
-      if ((b = t.closest('[data-look]'))) { var l = RS.lookByKey(b.getAttribute('data-look')); st = RS.applyLook(st, l.style, l.key); C.style = st; replan(); drawPanel(); player && player.draw(); saveSoon(); return; }
+      if ((b = t.closest('[data-look]'))) {
+        var l = RS.lookByKey(b.getAttribute('data-look'));
+        var useLook = function () { st = RS.applyLook(st, l.style, l.key); C.style = st; replan(); drawPanel(); player && player.draw(); saveSoon(); };
+        if (RS.PAID_CAPS[(l.style || {}).capStyle] && (l.style || {}).capStyle !== st.capStyle) RS.lifetimeGate('Every caption style', useLook); else useLook();
+        return;
+      }
       if ((b = t.closest('[data-layout]'))) { set('layout', b.getAttribute('data-v'), true); return; }
       if ((b = t.closest('[data-chip]'))) {
         var k = b.getAttribute('data-chip'), v = b.getAttribute('data-v');
+        if (k === 'capStyle' && RS.PAID_CAPS[v] && v !== st.capStyle) { RS.lifetimeGate('Every caption style', function () { set('capStyle', v, true); }); return; }
         if (['capWords', 'speed'].indexOf(k) >= 0) v = +v;
         set(k, v, true);
         if (k === 'aspect' && M) mountPlayer();

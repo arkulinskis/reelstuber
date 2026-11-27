@@ -13,6 +13,9 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData, Styles
+from . import Lifetime
+
+FREE_CAP_STYLES = ("clean", "pop", "karaoke")   # the rest need $34 lifetime access (rs-screens.js PAID_CAPS)
 
 MAX_PROJECTS = 200
 MAX_CLIPS = 60
@@ -304,6 +307,9 @@ def clip_save(clip_id, fields):
     f, err = _clip_fields(fields, c["project"]["duration"] if c["project"] else 0)
     if err:
         return C.fail(err)
+    cap = (f.get("style") or {}).get("capStyle")
+    if cap and cap not in FREE_CAP_STYLES and cap != (c["style"] or {}).get("capStyle") and not Lifetime.unlocked(me):
+        f["style"] = dict(f["style"], capStyle="clean")   # a paid caption style without lifetime access (gate on only)
     if any(k in f for k in ("start", "end", "style", "title")):
         f["edited"] = True
     f["updated"] = C.now()

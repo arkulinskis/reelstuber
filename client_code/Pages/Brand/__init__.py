@@ -4,7 +4,7 @@ import anvil.server
 from anvil.js import window
 
 from ._anvil_designer import BrandTemplate
-from ... import rs, state
+from ... import lifetime, rs, state
 
 CAP = [["clean", "🤍 Clean"], ["pop", "💥 Pop"], ["karaoke", "🎤 Karaoke"], ["boxed", "📦 Boxed"], ["minimal", "🫧 Minimal"],
        ["neon", "🌙 Neon"], ["comic", "🗯️ Comic"]]
@@ -153,6 +153,10 @@ class Brand(BrandTemplate):
 
     # ---- save / reset / your templates
     def save(self, quiet=False):
+        if self.kit and not lifetime.unlocked():   # brand kits need $34 lifetime access (only while the gate is on)
+            if not quiet:
+                lifetime.offer("Brand kits")
+            return
         kit = rs.db("saveBrand", self.kit)
         self.kit = dict(kit or {})
         rs.set_kit(self.kit)

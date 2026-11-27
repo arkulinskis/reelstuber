@@ -10,6 +10,7 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData, Styles
+from . import Lifetime
 
 MAX_TEMPLATES_PER_PERSON = 20
 
@@ -31,6 +32,8 @@ def brand_save(kit):
     me = C.require_user()
     if not isinstance(kit, dict):
         return C.fail("Nothing to save.")
+    if kit and not Lifetime.unlocked(me):   # brand kits need $34 lifetime access (gate on only); a reset ({}) is fine
+        return dict(C.fail(Lifetime.LOCKED_MESSAGE), lifetime="Brand kits")
     clean = Styles.clean_kit(kit)
     row = app_tables.brand_kits.get(owner=me)
     if row is None:

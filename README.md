@@ -57,6 +57,22 @@ signed out; a guest's projects live in their browser (localStorage + the video i
 
 Also: landing page, sign-up/sign-in, feedback form, Privacy & Terms (footer, `#legal`), light/dark themes.
 
+## Lifetime access ($34)
+
+One payment unlocks the paid features for good. **Off until the App Secret `stripe_secret_key` is set**: until then
+everything is free and no prices show. Setup: `APP_MAKER/money/lifetime/STRIPE_SETUP.md`.
+
+- **Free:** everything else: Find reels, reframing, captions (Clean, Pop, Karaoke), looks, templates, single exports.
+- **Paid:** the Boxed, Minimal, Neon and Comic caption styles (chips and looks in the clip editor, rs-screens.js
+  `RS.PAID_CAPS`; the server keeps a new paid style off a clip in `Studio.clip_save`), saving a brand kit
+  (Pages/Brand `save`, server `Brand.brand_save`) and batch export ("Export all" and "Export the kept ones",
+  rs-screens.js `exportAll`; export runs in the browser, so this one is a page check only).
+- Not built: the plan's free-tier watermark (there is no watermark today). When the gate goes on, also update the
+  landing copy that says "free while we're growing" and "no watermark".
+- Buy: Profile -> Lifetime access (shown once the key is set). Admin -> Overview -> Lifetime sales ($34).
+  Code: `server_code/Lifetime.py`, `server_code/lifetime_config.py`, `client_code/lifetime.py`,
+  `client_code/Dialogs/LifetimeOffer`, `client_code/Dialogs/LifetimeSales` (shared copies from template-forms).
+
 ## Setting it up in Anvil (once)
 
 1. In the Anvil editor: **Create app → Clone from GitHub**, and paste `https://github.com/arkulinskis/reelstuber`.

@@ -30,6 +30,8 @@ def set_me(value):
     _state["me"] = value or None
     # the JavaScript engines read it too (RS.db keeps a guest's projects in this browser)
     window.UI.me = window.JSON.parse(json.dumps(value)) if value else None
+    from . import lifetime
+    lifetime.reset()   # signed in or out: ask the server again whether lifetime access is on
 
 
 def is_admin():
