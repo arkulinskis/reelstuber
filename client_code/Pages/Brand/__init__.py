@@ -209,5 +209,5 @@ class Brand(BrandTemplate):
         if self.dirty:
             try:
                 self.save(quiet=True)
-            except Exception:
-                pass
+            except Exception as e:
+                state.toast("Your brand kit changes weren't saved: %s" % rs.message(e), "error")
