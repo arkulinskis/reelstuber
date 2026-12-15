@@ -521,7 +521,7 @@ metadata:
 name: Reelstuber
 native_deps:
   head_html: |
-    <script src="_/theme/legal-kit.js?v=ab010cfc90"></script>
+    <script src="_/theme/legal-kit.js?v=26aed795dc"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/reelstuber.json and run seo.py, not here) -->
     <link rel="canonical" href="https://reelstuber.anvil.app/">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
