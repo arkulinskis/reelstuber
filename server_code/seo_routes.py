@@ -57,7 +57,7 @@ SEO = {
    "No. Guests can use the studio; an account keeps projects across devices."
   ]
  ],
- "site": "https://reelstuber.anvil.app",
+ "site": "https://reelstuber.arvifun.com",
  "updated": "2026-11-16",
  "icon": "icon-512.png",
  "colors": {

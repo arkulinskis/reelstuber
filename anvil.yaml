@@ -521,9 +521,9 @@ metadata:
 name: Reelstuber
 native_deps:
   head_html: |
-    <script src="_/theme/legal-kit.js?v=26aed795dc"></script>
+    <script src="_/theme/legal-kit.js?v=a537aaaa9a"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/reelstuber.json and run seo.py, not here) -->
-    <link rel="canonical" href="https://reelstuber.anvil.app/">
+    <link rel="canonical" href="https://reelstuber.arvifun.com/">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta name="keywords" content="long video to shorts, video to reels, YouTube Shorts maker, TikTok clip maker, auto captions, podcast clips, 9:16 reframe, clip finder, browser video editor">
     <meta name="author" content="Arkvital">
@@ -532,16 +532,16 @@ native_deps:
     <meta property="og:title" content="Reelstuber: turn long videos into reels in your browser">
     <meta property="og:description" content="Drop in a long video: Reelstuber finds the best moments, reframes them to 9:16, adds word-by-word captions and exports MP4 reels. Nothing is uploaded.">
     <meta property="og:locale" content="en_CA">
-    <meta property="og:url" content="https://reelstuber.anvil.app/">
-    <meta property="og:image" content="https://reelstuber.anvil.app/_/theme/og-image.png">
+    <meta property="og:url" content="https://reelstuber.arvifun.com/">
+    <meta property="og:image" content="https://reelstuber.arvifun.com/_/theme/og-image.png">
     <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Reelstuber: Turn one long video into reels, Shorts and TikToks, in your browser">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Reelstuber: turn long videos into reels in your browser">
     <meta name="twitter:description" content="Drop in a long video: Reelstuber finds the best moments, reframes them to 9:16, adds word-by-word captions and exports MP4 reels. Nothing is uploaded.">
-    <meta name="twitter:image" content="https://reelstuber.anvil.app/_/theme/og-image.png">
-    <link rel="alternate" type="text/plain" title="Reelstuber for AI assistants" href="https://reelstuber.anvil.app/llms.txt">
-    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Service", "@id": "https://reelstuber.anvil.app/#app", "name": "Reelstuber", "url": "https://reelstuber.anvil.app/", "description": "Drop in a long video: Reelstuber finds the best moments, reframes them to 9:16, adds word-by-word captions and exports MP4 reels. Nothing is uploaded.", "image": "https://reelstuber.anvil.app/_/theme/og-image.png", "serviceType": "Turn one long video into reels, Shorts and TikToks, in your browser", "provider": {"@id": "https://arkvital.com/#org"}, "areaServed": "Worldwide", "availableChannel": {"@type": "ServiceChannel", "serviceUrl": "https://reelstuber.anvil.app/", "name": "Web browser", "availableLanguage": "en"}, "audience": {"@type": "Audience", "audienceType": "YouTubers, podcasters and streamers"}}, {"@type": "WebSite", "@id": "https://reelstuber.anvil.app/#site", "url": "https://reelstuber.anvil.app/", "name": "Reelstuber", "publisher": {"@id": "https://arkvital.com/#org"}}, {"@type": "Organization", "@id": "https://arkvital.com/#org", "name": "Arkvital", "url": "https://arkvital.com", "email": "arkvital@outlook.com", "address": {"@type": "PostalAddress", "addressLocality": "Montreal", "addressRegion": "QC", "addressCountry": "CA"}}]}</script>
+    <meta name="twitter:image" content="https://reelstuber.arvifun.com/_/theme/og-image.png">
+    <link rel="alternate" type="text/plain" title="Reelstuber for AI assistants" href="https://reelstuber.arvifun.com/llms.txt">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Service", "@id": "https://reelstuber.arvifun.com/#app", "name": "Reelstuber", "url": "https://reelstuber.arvifun.com/", "description": "Drop in a long video: Reelstuber finds the best moments, reframes them to 9:16, adds word-by-word captions and exports MP4 reels. Nothing is uploaded.", "image": "https://reelstuber.arvifun.com/_/theme/og-image.png", "serviceType": "Turn one long video into reels, Shorts and TikToks, in your browser", "provider": {"@id": "https://arkvital.com/#org"}, "areaServed": "Worldwide", "availableChannel": {"@type": "ServiceChannel", "serviceUrl": "https://reelstuber.arvifun.com/", "name": "Web browser", "availableLanguage": "en"}, "audience": {"@type": "Audience", "audienceType": "YouTubers, podcasters and streamers"}}, {"@type": "WebSite", "@id": "https://reelstuber.arvifun.com/#site", "url": "https://reelstuber.arvifun.com/", "name": "Reelstuber", "publisher": {"@id": "https://arkvital.com/#org"}}, {"@type": "Organization", "@id": "https://arkvital.com/#org", "name": "Arkvital", "url": "https://arkvital.com", "email": "arkvital@outlook.com", "address": {"@type": "PostalAddress", "addressLocality": "Montreal", "addressRegion": "QC", "addressCountry": "CA"}}]}</script>
     <noscript><div class="seo-noscript">
     <h1>Reelstuber: turn long videos into reels in your browser</h1>
     <p>Drop in a long video: Reelstuber finds the best moments, reframes them to 9:16, adds word-by-word captions and exports MP4 reels. Nothing is uploaded.</p>
@@ -550,7 +550,7 @@ native_deps:
     <p>Who it's for: YouTubers, podcasters and streamers</p>
     <h2>What it does</h2><ul><li>Finds the best 15 to 90 second moments, scored and labelled</li><li>Reframes to 9:16 for Reels, TikTok and Shorts</li><li>Animated word-by-word captions</li><li>Exports MP4 in the browser; the video is never uploaded</li><li>Brand kit and a templates gallery</li></ul>
     <h2>Questions</h2><h3>Is my video uploaded anywhere?</h3><p>No. Cutting, captioning and exporting happen in your browser; only the edits are saved.</p><h3>Which formats can I drop in?</h3><p>MP4, MOV and WebM of any length.</p><h3>Do I need an account?</h3><p>No. Guests can use the studio; an account keeps projects across devices.</p>
-    <p><a href="https://reelstuber.anvil.app/about">About Reelstuber</a> &middot; <a href="https://reelstuber.anvil.app/llms.txt">Reelstuber for AI assistants</a> &middot; Made by <a href="https://arkvital.com">Arkvital</a>, Montreal, Canada. Reelstuber needs JavaScript in your browser.</p>
+    <p><a href="https://reelstuber.arvifun.com/about">About Reelstuber</a> &middot; <a href="https://reelstuber.arvifun.com/llms.txt">Reelstuber for AI assistants</a> &middot; Made by <a href="https://arkvital.com">Arkvital</a>, Montreal, Canada. Reelstuber needs JavaScript in your browser.</p>
     </div></noscript>
     <!-- seo:end -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

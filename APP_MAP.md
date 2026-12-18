@@ -6,7 +6,7 @@
 around them with an offset instead of whole files.
 
 **What it is:** Drop in a long video: Reelstuber finds the best moments, reframes them to 9:16, adds word-by-word captions and exports MP4 reels. Nothing is uploaded.
-**Live:** https://reelstuber.anvil.app · **Repo:** github.com/arkulinskis/reelstuber · **Layout:** native Anvil Forms · **Deploy:** master
+**Live:** https://reelstuber.arvifun.com · **Repo:** github.com/arkulinskis/reelstuber · **Layout:** native Anvil Forms · **Deploy:** master
 **Guide** (workflow, design rules, product knowledge): `reelstuber/.claude/skills/reelstuber/SKILL.md`
 
 ## How to change it
