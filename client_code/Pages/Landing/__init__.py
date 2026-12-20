@@ -5,7 +5,9 @@ from ._anvil_designer import LandingTemplate
 from ... import rs, state
 
 # The app's video on the Addanapp YouTube channel (APP_MAKER/youtube/manifest.json), shown in the Watch section.
-YT_VIDEO = "pjALr5WpIvM"
+YT_VIDEO = "3VenmH4-jqk"
+# The step-by-step how-to video (APP_MAKER/youtube/watch_both.py), the second frame in the Watch section.
+YT_HOWTO = "186daL9Krts"
 
 
 class Landing(LandingTemplate):
@@ -18,6 +20,7 @@ class Landing(LandingTemplate):
         if state.me():
             self.dom_nodes["cta_text"].textContent = "Open the Studio"
         self.dom_nodes["yt_cover"].addEventListener("click", self._play)
+        self.dom_nodes["yt_cover_howto"].addEventListener("click", self._play_howto)
         self.dom_nodes["ba_range"].addEventListener("input", self._drag)
         self._drawn = False
 
@@ -45,4 +48,12 @@ class Landing(LandingTemplate):
         self.dom_nodes["yt_frame"].innerHTML = (
             '<iframe src="https://www.youtube-nocookie.com/embed/' + YT_VIDEO + '?autoplay=1&rel=0&playsinline=1" '
             'title="Reelstuber video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen '
+            'referrerpolicy="strict-origin-when-cross-origin"></iframe>')
+
+
+    def _play_howto(self, event):
+        """Swap the how-to video's cover for YouTube's player (privacy-enhanced); nothing loads from YouTube before this click."""
+        self.dom_nodes["yt_frame_howto"].innerHTML = (
+            '<iframe src="https://www.youtube-nocookie.com/embed/' + YT_HOWTO + '?autoplay=1&rel=0&playsinline=1" '
+            'title="Reelstuber how-to video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen '
             'referrerpolicy="strict-origin-when-cross-origin"></iframe>')
