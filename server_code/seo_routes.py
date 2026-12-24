@@ -58,7 +58,92 @@ SEO = {
   ]
  ],
  "site": "https://reelstuber.arvifun.com",
- "updated": "2026-12-18",
+ "guides": [
+  {
+   "path": "/long-video-to-reels",
+   "title": "How to turn a long video into short reels that work",
+   "description": "A practical way to cut a podcast, talk or stream into 9:16 reels: how to find the moments, how long to make them, framing, captions and export.",
+   "intro": [
+    "One good hour of video usually hides several short clips. The skill is not cutting, it is choosing: a reel has to make sense to someone who has never seen the full video."
+   ],
+   "sections": [
+    {
+     "h2": "Find the moments",
+     "paras": [
+      "Look for a sentence that would make a stranger stop: a strong opinion, a surprising number, a mistake, a laugh, or the answer to a common question.",
+      "Loud moments, pauses and scene changes are good clues, and they are the ones Reelstuber listens for when it suggests clips. Still, watch each clip once with fresh eyes. If it needs the previous five minutes to make sense, drop it."
+     ]
+    },
+    {
+     "h2": "Choose a length",
+     "paras": [],
+     "table": {
+      "head": [
+       "Length",
+       "Good for"
+      ],
+      "rows": [
+       [
+        "15-30 seconds",
+        "One joke, one tip, one reaction"
+       ],
+       [
+        "30-60 seconds",
+        "A question and its answer, a short story"
+       ],
+       [
+        "60-90 seconds",
+        "A story with a turn, a small how-to"
+       ]
+      ]
+     },
+     "after": [
+      "Shorter is not always better. Cut when the idea is finished, not when a timer says so."
+     ]
+    },
+    {
+     "h2": "Start in the middle",
+     "paras": [
+      "Remove the greeting, the \"so, yeah\" and the first breath. Begin on the most interesting words, even if they came later in the talk."
+     ]
+    },
+    {
+     "h2": "Frame it for a phone",
+     "paras": [
+      "Reels, TikTok and Shorts are vertical, 9:16. Keep the speaker's eyes in the upper third, and keep important text away from the bottom and right edge, where the apps put their own buttons and captions."
+     ]
+    },
+    {
+     "h2": "Add captions",
+     "paras": [
+      "Many people watch with the sound off. Word-by-word captions keep their eyes moving. Check names and numbers by hand, since those are what automatic captions get wrong most."
+     ]
+    },
+    {
+     "h2": "Do it in the browser",
+     "paras": [
+      "Reelstuber finds 15 to 90 second moments, scores them, reframes to 9:16, adds animated captions and exports MP4. The video is never uploaded: cutting and exporting happen on your computer. Guests can use the whole studio."
+     ]
+    }
+   ],
+   "faq": [
+    [
+     "How many reels can I get from one video?",
+     "It depends on the talk, not the length. Three clips you would share yourself beat ten you would skip."
+    ],
+    [
+     "Can I post the same clip on Instagram, TikTok and YouTube?",
+     "Yes, the 9:16 format works on all three. Export a clean file without another app's watermark."
+    ]
+   ]
+  }
+ ],
+ "hub": [
+  "ArviFun",
+  "https://arvifun.com/",
+  "Games, creative studios and apps for doing things together with friends and family."
+ ],
+ "updated": "2026-12-23",
  "icon": "icon-512.png",
  "colors": {
   "bg": "#FFF7EC",
@@ -143,6 +228,8 @@ def llms_txt(o):
     pages = [[g["title"], g["path"]] for g in guides()] + list(s.get("pages") or [])
     if pages:  # more pages worth reading: [title, path]
         out += ["## Pages", ""] + ["- [%s](%s%s)" % (n, o, p) for n, p in pages] + [""]
+    for sec in s.get("hub_sections") or []:
+        out += ["## %s" % sec["name"], ""] + ["- [%s](%s): %s" % (n, u, d) for n, u, d in sec["apps"]] + [""]
     if s.get("same_as"):
         out += ["## %s elsewhere" % s["name"], ""] + ["- %s" % u for u in s["same_as"]] + [""]
     if s.get("keywords"):
@@ -314,9 +401,22 @@ Questions: <a href="mailto:arkvital@outlook.com">arkvital@outlook.com</a>. A sho
        "desc": e(s["description"]), "kw": e(", ".join(s.get("keywords", []))), "o": e(o), "icon": e(s.get("icon", "og-image.png")),
        "ld": _ld(o), "style": _style(), "title": e(s["title"]), "paras": paras, "who": who,
        "dis": ("<p>%s</p>" % e(s["disambiguation"])) if s.get("disambiguation") else "",
-       "guide_block": _guide_list(o) + "\n" if guides() else "",
+       "guide_block": (_guide_list(o) + "\n" if guides() else "") + _apps_list() + _hub_link(),
        "feat_block": ("<h2>What you can do</h2><ul>%s</ul>" % feats) if feats else "",
        "faq_block": ("<h2>Questions</h2>%s" % faq) if faq else ""}
+
+
+def _apps_list():
+    """Hub sites only (from portfolio.json): plain links to every app of the hub, so crawlers find them without JavaScript."""
+    e = html.escape
+    return "".join("<h2>%s</h2><ul>%s</ul>\n" % (e(sec["name"]), "".join(
+        '<li><a href="%s">%s</a>: %s</li>' % (e(u), e(n), e(d)) for n, u, d in sec["apps"])) for sec in SEO.get("hub_sections") or [])
+
+
+def _hub_link():
+    """Apps that belong to a hub (portfolio.json): one plain link back to it."""
+    h, e = SEO.get("hub"), html.escape
+    return '<p>%s is part of <a href="%s">%s</a>: %s</p>\n' % (e(SEO["name"]), e(h[1]), e(h[0]), e(h[2])) if h else ""
 
 
 def _guide_list(o, skip=None):
