@@ -411,6 +411,7 @@ input[type=color] { width: 44px; height: 40px; padding: 2px; border: 2px solid v
 @keyframes rs-stripes { to { background-position: 28px 0; } }
 .rs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .rs-chip { font: 700 .85rem/1 var(--font-body); padding: 9px 12px; border-radius: 999px; border: 2px solid var(--c-outline); background: var(--c-surface); color: var(--c-ink); cursor: pointer; }
+.rs-chip .ui-ic, .rs-chip .ic { margin-right: 6px; vertical-align: -3px; }
 .rs-chip.on { background: var(--c-accent); color: var(--c-accent-ink); box-shadow: 2px 2px 0 var(--c-pop); }
 .rs-chip:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -735,6 +736,7 @@ input[type=color] { width: 44px; height: 40px; padding: 2px; border: 2px solid v
 .ce-trim .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 10px; font-size: .88rem; }
 .ce-trim .nudge { display: inline-flex; align-items: center; gap: 4px; }
 .ce-trim .nudge b { font-variant-numeric: tabular-nums; min-width: 56px; text-align: center; }
+.ce-tabs { gap: 0; } .ce-tabs button { padding-inline: 8px; }
 .ce-tabs { position: sticky; top: var(--header-h); z-index: 5; background: var(--c-bg); padding-top: 4px; }
 .ce-panel { display: grid; gap: 18px; }
 .ce-sec h4 { margin: 0 0 10px; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--c-muted); font-family: var(--font-body); font-weight: 800; }
@@ -1203,3 +1205,5 @@ anvil-dropzone { display: contents; }
 /* nav links hold a Label: keep them one line high */
 .ui-nav .nav-link .anvil-label, .ui-tabbar .nav-link .anvil-label { display: inline; margin: 0; padding: 0; line-height: 1.2; }
 .ui-nav .nav-link { display: inline-flex; align-items: center; gap: 6px; line-height: 1.2; }
+.ui-tabbar a.on, .ui-tabbar a.on .anvil-role-t, .ui-tabbar a.on .anvil-label-text, .ui-tabbar a.on .ic, .ui-tabbar a.on .anvil-component { color: var(--c-accent-ink) !important; }
+.lp-hero { padding-top: 34px; } .lp-how { margin-top: 54px; } .st-badge .anvil-component { text-align: center; }

@@ -42,6 +42,7 @@ around them with an offset instead of whole files.
 - app.css is composed (old tokens + design kit + template core + Sticker Pop skin + page CSS with `.ui-btn.x`
   aliased to Anvil Button roles); old `.ic` wrapper classes were renamed (`dz-ic`, `ft-ic`): `.ic` is the icon mask.
 - Smoke test: `python -I tools/ui_test.py --only smoke.js` (every page as guest, member, admin; editors via the sample).
+- **New Dawn (2026-12-25):** rs-words.js (cuts: `style.cuts` [[s,e]], `RS.cutsFor/minusCuts/findFillers/finishSentence/shiftWords/safeIssues/ics/receipt`), rs-nd.js (`RS.film` 3D strip on ND.stage, `filmDemo`, `planFilm`), Pages/Plan + Items/PlanRow (`post.at`, `post.done`; server `plan_get`), `RS.gate` -> `window.RS_GATE` (lifetime.gate). Check with `RS.plan`: cuts are applied there for preview, export and .srt.
 - **2026-11-20 additions (all in the project page of rs-screens.js, no schema):** `wordsModal()` (Pick from words; `RS.sentenceSpan` in rs-smart.js), `reviewDeck()` (swipe review; an `RS.Player` on the shared `M.el`, destroyed on close, then `draw()` re-mounts the video), `wireFixes()` in the Captions dialog (`RS.countWord` / `RS.fixWords` / `RS.fixes` (localStorage key `rs-word-fixes`) / `RS.applyFixes`, also run after both Whisper paths). `exportAll(list)` takes an optional clip list. smoke.js opens all three dialogs.
 <!-- /NOTES -->
 
@@ -54,6 +55,7 @@ around them with an offset instead of whole files.
 | #home | anyone | Pages/Home | 69/58 | – | #auth |
 | #project | anyone | Pages/Project | 15/8 | – | – |
 | #clip | anyone | Pages/Clip | 15/8 | – | – |
+| #plan | anyone | Pages/Plan | | plan_get, clip_save | #home |
 | #templates | anyone | Pages/Templates | 59/21 | template_delete, template_use, templates_list | – |
 | #brand | anyone | Pages/Brand | 214/74 | template_delete | #templates |
 | #profile | user | Pages/Profile | 61/43 | update_profile | #admin #landing |

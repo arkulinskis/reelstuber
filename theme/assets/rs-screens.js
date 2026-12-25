@@ -1678,7 +1678,7 @@
           '<div class="rcpt"><dl><div><dt>Your video</dt><dd>' + RS.size(M.size) + ', read on this device</dd></div><div><dt>Video uploaded</dt><dd>0 bytes</dd></div><div><dt>Credits used</dt><dd>none</dd></div></dl>' +
           '<div class="ui-row"><button type="button" class="ui-btn sm" data-receipt>' + UI.icon('image') + 'Save the privacy receipt</button><a class="ui-btn sm lime" href="#plan" data-go="plan" data-close>' + UI.icon('calendar') + 'Plan when to post it</a></div></div></div>';
         el.querySelector('[data-receipt]').onclick = function (ev) {
-          UI.busy(ev.currentTarget, RS.receipt({ rows: [['Source video', RS.size(M.size)], ['Read on', 'this device'], ['Finished reel', out.seconds + ' s, ' + RS.size(out.blob.size)], ['Credits used', '0'], ['Watermark', 'none'], ['Uploaded', 'nothing']] }).then(function (cv2) {
+          UI.busy(ev.currentTarget, RS.receipt({ rows: [['Source video', RS.size(M.size)], ['Read on', 'this device'], ['Finished reel', out.seconds + ' s, ' + RS.size(out.blob.size)], ['Credits used', '0'], ['Watermark', 'none'], ['Video uploaded', 'none']] }).then(function (cv2) {
             return new Promise(function (ok, no) { cv2.toBlob(function (bl) { bl ? ok(bl) : no(new Error('The picture couldn\'t be made.')); }, 'image/png'); });
           }).then(function (bl) { RS.download(bl, 'privacy-receipt.png'); }));
         };

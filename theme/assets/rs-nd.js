@@ -52,7 +52,7 @@
     api.dispose = function () { gone = true; if (stage) stage.dispose(); };
     api.select = function (id) { sel = id; if (stage) stage.redraw(); };
     Promise.all([RS.fontsReady ? RS.fontsReady() : null].concat((d.frames || []).map(RS.image))).then(function (x) {
-      if (gone || !el.isConnected) return;
+      if (gone) return;   // (the page may not be on screen yet: ND.stage waits for that)
       var pics = x.slice(1);
       stage = window.ND.stage(el, { fov: 30, camera: [0, 1.5, 13], look: [0, 0, 0], build: function (ctx) { return build(ctx, pics); } });
     }).catch(function (e) { console.warn('film strip: ' + e.message); });

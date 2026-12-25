@@ -30,6 +30,8 @@ signed out; a guest's projects live in their browser (localStorage + the video i
 - If the video isn't on this device (other browser, cleared storage), it asks for the file again; the edits are safe.
 
 **Clip editor** (`#clip/<projectId>/<clipId>`), autosaves
+- **Cut:** the reel as text. Tap a word or a line and it leaves the picture, the sound and the captions; "Cut ums and repeats"; a small zoom hides the cuts.
+- Safe zones (what the apps' buttons cover, "Move it clear"), caption timing in 0.1 s steps, "Finish the sentence", a privacy receipt after export.
 - Live 9:16 preview: drag to reframe, scroll/pinch to zoom, tap to play. Trim bar with handles and ±0.25 s nudges.
 - **Look:** 9 built-in looks (Creator Clean is the default: clean captions, whip cuts), community templates, share your look; shape (9:16, 4:5, 1:1, 16:9); layout (Fill, Fit + blur, Framed, Split with two crops, **Corner card**: picture in picture with a second crop of the video or another video from the device, like a reaction or face cam, played muted and never uploaded); zoom/position; punch-in zoom on loud moments.
 - **Colour:** 8 grades with live thumbnails of the current frame (None, Warm, Moody, Cool, Teal & orange, Vivid, Film, Black & white), strength, and a **before/after slider** that sweeps across in the first 2 seconds. Moody = highlights down, blacks lifted, saturation down, soft vignette.
@@ -44,6 +46,10 @@ signed out; a guest's projects live in their browser (localStorage + the video i
 - **FX:** a **3×3 wall** intro (the shot shrinks into the centre of a wall of 8 other moments from the video, which pop in one by one, then pushes back in), transitions for the intro, between cuts (the jump cuts from Cut the silences, and optionally the video's own scene changes) and the outro: fade, flash, zoom, whip, glitch, shake, spin, pixel; length 0.15-1 s; preview buttons.
 - **Sound:** speed 0.75-2×, cut the silences (gentle → snappy), video volume, background music from the device with ducking.
 - **Post:** suggested caption + hashtags (from the clip's words and the brand kit), copy; status; export (Full HD or 720p, MP4 where the browser supports it, else WebM; optional .srt). After export: preview, download again, share (phones), copy caption, next clip. Confetti and badges.
+
+**Posting plan** (`#plan`): give ready reels a day and time or spread them over weekdays, copy captions, mark posted, download a calendar file.
+
+**Lifetime access** ($49 once, off until the App Secret `stripe_secret_key` is set): batch export, one-tap ums, more than 3 planned reels (`server_code/lifetime_config.py`).
 
 **Brand kit** (`#brand`): handle, hashtags, starting look, caption defaults (all 11 fonts), sticker colours, end card, transitions, shape/quality, cut silences, punch-in; live preview. Lists the templates you shared.
 

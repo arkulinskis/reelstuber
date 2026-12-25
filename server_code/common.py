@@ -10,6 +10,7 @@ import datetime as dt
 import re
 
 import anvil.server
+import anvil.tables
 import anvil.users
 from anvil.tables import app_tables
 
@@ -74,7 +75,10 @@ def require_admin():
 def name_of(user):
     if user is None:
         return "Someone"
-    return user["display_name"] or (user["email"] or "Someone").split("@")[0].capitalize()
+    try:
+        return user["display_name"] or (user["email"] or "Someone").split("@")[0].capitalize()
+    except anvil.tables.RowDeleted:   # they deleted their account; what they shared stays
+        return "Someone"
 
 
 def row_by_id(table, row_id):

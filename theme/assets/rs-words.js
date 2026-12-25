@@ -182,7 +182,7 @@
         g.textAlign = 'right'; g.font = '700 38px "DM Sans", sans-serif'; g.fillText(r[1], 860, y); y += 98;
       });
       g.fillStyle = '#C6F432'; g.strokeStyle = '#1A1033'; g.lineWidth = 6; RS.rr(g, 220, 985, 640, 130, 28); g.fill(); g.stroke();
-      g.fillStyle = '#1A1033'; g.textAlign = 'center'; g.font = '800 52px "Bricolage Grotesque", sans-serif'; g.fillText('0 bytes uploaded', 540, 1068);
+      g.fillStyle = '#1A1033'; g.textAlign = 'center'; g.font = '800 44px "Bricolage Grotesque", sans-serif'; g.fillText('0 bytes of video uploaded', 540, 1068);
       g.restore();
       g.textAlign = 'center'; g.fillStyle = '#FFFFFF'; g.font = '700 32px "DM Sans", sans-serif'; g.fillText('reelstuber.arvifun.com', 540, 1310);
       return c;
