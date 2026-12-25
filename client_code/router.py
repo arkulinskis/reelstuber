@@ -19,12 +19,13 @@ PAGES = {
     "home": (None, "Studio"),
     "project": (None, "Project"),
     "clip": (None, "Edit reel"),
+    "plan": (None, "Posting plan"),
     "templates": (None, "Templates"),
     "brand": (None, "Brand kit"),
     "profile": ("user", "Your profile"),
     "admin": ("admin", "Admin"),
 }
-NAV = [("home", "Studio", "film"), ("templates", "Templates", "grid"), ("brand", "Brand kit", "palette")]
+NAV = [("home", "Studio", "film"), ("plan", "Plan", "calendar"), ("templates", "Templates", "grid"), ("brand", "Brand kit", "palette")]
 APP_NAME = "Reelstuber"
 _r: dict = {"after": "", "listening": False, "page": None}
 
@@ -46,6 +47,9 @@ def _form(name):
     if name == "clip":
         from .Pages.Clip import Clip
         return Clip
+    if name == "plan":
+        from .Pages.Plan import Plan
+        return Plan
     if name == "templates":
         from .Pages.Templates import Templates
         return Templates

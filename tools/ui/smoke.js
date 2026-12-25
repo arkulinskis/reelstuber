@@ -92,7 +92,7 @@
     await signOut();
     // ---- visitors
     await visit('#landing', '.lp-hero', 'guest landing');
-    ok($('.lp-reel canvas') && $('.lp-reel canvas').width > 0, 'landing: the reels drawn by the renderer');
+    ok($('.wd [data-i]') && $('.lp-film.nd-stage'), 'landing: the film strip and the tap-a-word line');
     await visit('#auth', '.au-card', 'guest sign in');
     await visit('#auth/signup', '.au-card', 'guest sign up');
     await visit('#home', '.st-drop', 'guest studio');

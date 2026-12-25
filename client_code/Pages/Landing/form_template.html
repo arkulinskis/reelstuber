@@ -16,52 +16,76 @@
               <span class="rs-sticker plain">⚡ Works in your browser</span>
             </div>
           </div>
-          <div class="lp-ba" anvil:dom-node="ba">
-            <div class="side lp-long" aria-hidden="true">
-              <img anvil:dom-node="long_img" alt="">
-              <span class="len">1:12:40 · episode 48</span>
-              <div class="tl"><i class="tl-a"></i><i class="tl-b"></i><i class="tl-c"></i><b></b></div>
-            </div>
-            <div class="side lp-cuts" aria-hidden="true">
-              <div class="lp-reel"><anvil-component type="Reelstuber.Components.StylePreview" name="reel1"></anvil-component></div>
-              <div class="lp-reel"><anvil-component type="Reelstuber.Components.StylePreview" name="reel2"></anvil-component></div>
-              <div class="lp-reel"><anvil-component type="Reelstuber.Components.StylePreview" name="reel3"></anvil-component></div>
-            </div>
-            <span class="lbl l" aria-hidden="true">One long video</span>
-            <span class="lbl r" aria-hidden="true">Three reels, ready to post</span>
-            <input type="range" min="0" max="100" value="50" anvil:dom-node="ba_range" aria-label="Drag to compare the long video with the reels cut from it">
-            <span class="handle"></span>
-          </div>
         </div>
+        <div class="lp-film" anvil:dom-node="film"></div>
+        <p class="lp-film-note">An example: our sample episode on film, with the five reels cut from it.</p>
       </section>
 
       <div class="lp-strip" aria-hidden="true"><div><span>✦</span>Find the bangers<span>✦</span>Reframe to 9:16<span>✦</span>Pop-up captions<span>✦</span>Cut the silences<span>✦</span>Hooks &amp; end cards<span>✦</span>No uploads<span>✦</span>No watermark<span>✦</span>Find the bangers<span>✦</span>Reframe to 9:16<span>✦</span>Pop-up captions<span>✦</span>Cut the silences<span>✦</span>Hooks &amp; end cards<span>✦</span>No uploads<span>✦</span>No watermark</div></div>
 
       <section class="lp-section" id="how">
         <div class="ui-wrap">
-          <div class="lp-head"><h2>How it works</h2><p>From a 40-minute video to a stack of reels in a coffee break.</p></div>
-          <div class="lp-steps"><div class="ui-card lp-step"><span class="em" aria-hidden="true">✂️</span><h3>Drop your video</h3><p class="muted">MP4, MOV or WebM, any length. It opens instantly: nothing to upload, no waiting in a queue.</p></div><div class="ui-card lp-step"><span class="em" aria-hidden="true">🔥</span><h3>It finds the bangers</h3><p class="muted">Reelstuber listens for the loud bits, spots scene changes and pauses, and picks the best 15-90 second moments.</p></div><div class="ui-card lp-step"><span class="em" aria-hidden="true">🎨</span><h3>Tweak &amp; export</h3><p class="muted">Drag to reframe, pick a caption style, throw on text, stickers and transitions. Export MP4s ready for Reels, TikTok and Shorts.</p></div></div>
+          <h2 class="lp-h2">From a 40-minute video to a stack of reels</h2>
+          <ol class="lp-how">
+            <li><h3>Drop your video</h3><p>MP4, MOV or WebM, any length. It opens right away, because there is nothing to upload.</p></li>
+            <li><h3>It finds the bangers</h3><p>Reelstuber listens for the loud bits and the pauses, and picks 15 to 90 second moments that end on a full sentence.</p></li>
+            <li><h3>Tweak and export</h3><p>Drag to reframe, pick a caption style, cut words, add text and stickers. Out comes an MP4 for Reels, TikTok and Shorts.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="lp-section lp-words">
+        <div class="ui-wrap nd-split">
+          <div>
+            <h2 class="lp-h2">Tap a word. It leaves the reel.</h2>
+            <p class="lp-p">Edit the video like a text message. The picture, the sound and the captions go together, and a small zoom hides the cut. Go on, take out the um.</p>
+          </div>
+          <div class="wd" anvil:dom-node="words"></div>
+        </div>
+      </section>
+
+      <section class="lp-section">
+        <div class="ui-wrap lp-duo">
+          <div>
+            <h2 class="lp-h2">A week of posts, in your calendar</h2>
+            <p class="lp-p">Pick your days and spread the reels out. Reelstuber hands you a calendar file with a reminder for each one and the caption ready to paste. You press post, so no app holds your passwords.</p>
+            <a class="ui-btn" href="#plan"><i class="ic ic-calendar"></i>See the posting plan</a>
+          </div>
+          <div>
+            <h2 class="lp-h2">0 bytes uploaded, with a receipt</h2>
+            <p class="lp-p">The cutting, the captions and the export all happen on your own device. After each export you can save a privacy receipt that says so: what was read, what was made, and what was sent (nothing).</p>
+            <p class="rs-lock"><i class="ic ic-lock"></i>No credits to count either. Export as often as you like.</p>
+          </div>
         </div>
       </section>
 
       <section class="lp-section">
         <div class="ui-wrap">
-          <div class="lp-head"><h2>Everything people ask for</h2></div>
-          <div class="ui-grid lp-features"><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-wand"></i></span><h3>Auto-find the best moments</h3><p>Every clip gets a score and a label: hype spike, story time, quotable, strong hook. Pick a vibe and a length.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-crop"></i></span><h3>Smart reframing</h3><p>Fill, fit with a blurred background, a sticker frame, or split screen for podcasts and gameplay. Drag to move, pinch to zoom.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-cc"></i></span><h3>Captions that pop</h3><p>Six animated styles with auto emoji. Write them on your device, import your .srt, or type them yourself.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-scissors"></i></span><h3>Cut the silences</h3><p>Jump-cut the pauses out in one tap, with a zoom, flash, whip or glitch at every cut.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-type"></i></span><h3>Text &amp; stickers</h3><p>Outlined text in 11 fonts, emoji and word stickers, arrows and circles. Drag them anywhere, make them pop in, wiggle or float.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-music"></i></span><h3>Background music</h3><p>Add a track from your device. It ducks under speech so your words still land.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-palette"></i></span><h3>Brand kit &amp; templates</h3><p>Save your look once. Borrow looks from other creators, or share yours.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-list"></i></span><h3>Chapters to clips</h3><p>Paste the timestamps from your YouTube description and get a clip per chapter.</p></div><div class="ui-card lp-feature"><span class="ft-ic"><i class="ic ic-share"></i></span><h3>Post-ready text</h3><p>A caption and hashtags written from what&#39;s said in the clip. Copy, share, done.</p></div></div>
+          <h2 class="lp-h2">Also in the box</h2>
+          <dl class="lp-also">
+            <div><dt><i class="ic ic-crop"></i>Smart reframing</dt><dd>Fill, fit with a blurred background, a sticker frame, or split screen for podcasts and gameplay.</dd></div>
+            <div><dt><i class="ic ic-cc"></i>Captions that pop</dt><dd>Animated styles with auto emoji. Write them on your device, import an .srt, or type them.</dd></div>
+            <div><dt><i class="ic ic-eye"></i>Safe zones</dt><dd>See what the apps' own buttons will cover, and move your captions clear with one tap.</dd></div>
+            <div><dt><i class="ic ic-scissors"></i>Cut the silences</dt><dd>Jump-cut the pauses out, with a zoom, flash, whip or glitch at every cut.</dd></div>
+            <div><dt><i class="ic ic-type"></i>Text and stickers</dt><dd>Outlined text in 11 fonts, emoji, arrows and circles that pop in, wiggle or float.</dd></div>
+            <div><dt><i class="ic ic-music"></i>Background music</dt><dd>Add a track from your device. It ducks under speech so your words still land.</dd></div>
+            <div><dt><i class="ic ic-palette"></i>Brand kit and templates</dt><dd>Save your look once. Borrow looks from other creators, or share yours.</dd></div>
+            <div><dt><i class="ic ic-list"></i>Chapters to clips</dt><dd>Paste the timestamps from your YouTube description and get a clip per chapter.</dd></div>
+          </dl>
         </div>
       </section>
 
       <section class="lp-section">
         <div class="ui-wrap">
           <div class="lp-head"><h2>Questions</h2></div>
-          <div class="lp-faq"><details><summary>Is my video uploaded anywhere?</summary><p>No. Reelstuber cuts, captions and exports your video inside your browser. We only save your edits (clip times, styles, the post text and captions if you make them) so you can come back later. Signed out, even those stay in your browser.</p></details><details><summary>Can I paste a YouTube link?</summary><p>No: YouTube doesn&#39;t let other sites download its videos. Use your own copy instead: in YouTube Studio go to Content, open the ⋮ menu next to the video and choose Download. Only use videos you have the rights to.</p></details><details><summary>Is it free? Is there a watermark?</summary><p>It&#39;s free while we&#39;re growing, and there&#39;s no watermark. Your handle only shows if you add it.</p></details><details><summary>Which browsers work?</summary><p>Editing works in any modern browser. Exporting works best in Chrome, Edge or Safari on a computer. Each reel plays through once while it records, so a 30-second reel takes about 30 seconds.</p></details><details><summary>How do the captions work?</summary><p>Three ways: write them on your device (speech-to-text runs in your browser; the first time it downloads a small model), import an .srt or .vtt file, or type them in. You can edit every word.</p></details><details><summary>Do I need an account?</summary><p>No. Try everything without one: your projects stay in this browser. Sign up to keep them in your account, save a brand kit and share templates.</p></details></div>
+          <div class="lp-faq"><details><summary>Is my video uploaded anywhere?</summary><p>No. Reelstuber cuts, captions and exports your video inside your browser. We only save your edits (clip times, styles, the post text and captions if you make them) so you can come back later. Signed out, even those stay in your browser.</p></details><details><summary>Can I paste a YouTube link?</summary><p>No: YouTube doesn&#39;t let other sites download its videos. Use your own copy instead: in YouTube Studio go to Content, open the ⋮ menu next to the video and choose Download. Only use videos you have the rights to.</p></details><details><summary>Is it free? Is there a watermark?</summary><p anvil:dom-node="price_text">It&#39;s free, and there&#39;s never a watermark. Your handle only shows if you add it.</p></details><details><summary>Which browsers work?</summary><p>Editing works in any modern browser. Exporting works best in Chrome, Edge or Safari on a computer. Each reel plays through once while it records, so a 30-second reel takes about 30 seconds.</p></details><details><summary>How do the captions work?</summary><p>Three ways: write them on your device (speech-to-text runs in your browser; the first time it downloads a small model), import an .srt or .vtt file, or type them in. You can edit every word.</p></details><details><summary>Do I need an account?</summary><p>No. Try everything without one: your projects stay in this browser. Sign up to keep them in your account, save a brand kit and share templates.</p></details></div>
         </div>
       </section>
 
       <section class="lp-section">
         <div class="ui-wrap">
           <div class="lp-band">
-            <div><h2>Your next ten reels are already in that video.</h2><p>Go find them. It&#39;s free, and nothing gets uploaded.</p></div>
+            <div><h2>Your next ten reels are already in that video.</h2><p>Go find them. Nothing gets uploaded, and there&#39;s never a watermark.</p></div>
             <a class="ui-btn dark lg" href="#home">Start cutting <i class="ic ic-scissors"></i></a>
           </div>
         </div>

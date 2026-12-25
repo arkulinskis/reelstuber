@@ -1,7 +1,8 @@
 <anvil-form layout="Reelstuber.Layouts.Shell">
   <anvil-block slot="content">
     <div class="ui-wrap">
-      <div class="ui-page-head"><div><h1>Admin</h1><p class="muted">Only admins see this page.</p></div></div>
+      <div class="ui-page-head"><div><h1>Admin</h1><p class="muted">Only admins see this page.</p></div>
+        <anvil-component type="Button" name="lifetime_button" prop:text="Lifetime sales" prop:role='["btn", "ic-star"]'></anvil-component></div>
       <nav class="ui-tabs">
         <a href="#admin/overview" anvil:name="tab_overview"><i class="ic ic-grid"></i>Overview</a>
         <a href="#admin/usage" anvil:name="tab_usage"><i class="ic ic-trophy"></i>Usage</a>

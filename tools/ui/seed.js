@@ -21,7 +21,14 @@
     const tick = $('.au-card input[type=checkbox]'); if (tick && !tick.checked) tick.click();
     $$('.anvil-role-btn-block button').find((b) => /Create account/.test(b.textContent)).click();
     await until(() => location.hash === '#home' && window.UI_READY, 'home', 60000);
-    window.SEED = { home: '#home' };
+    // the sample project with its reels, three of them on the posting plan (server side, as a member)
+    RS.startSample();
+    await until(() => /^#project\//.test(location.hash) && window.UI_READY && $('.ui-main video, .ui-main canvas'), 'sample project', 90000);
+    const pid = decodeURIComponent(location.hash.split('/')[1]);
+    await until(() => $('[data-clip]'), 'reels found', 90000);
+    const p = await RS.db.project(pid), day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) + 'T18:00';
+    for (let i = 0; i < Math.min(5, p.clips.length); i++) await RS.db.saveClip(p.clips[i].id, i < 3 ? { status: 'ready', post: { at: day(i), caption: 'Snack time', hashtags: '#snacks' } } : { status: 'ready' });
+    window.SEED = { home: '#home', project: '#project/' + encodeURIComponent(pid), clip: '#clip/' + encodeURIComponent(pid) + '/' + encodeURIComponent(p.clips[0].id) };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };

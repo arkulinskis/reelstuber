@@ -41,13 +41,15 @@ class Home(HomeTemplate):
         projects = d.get("projects") or []
         self.s_exports.text = str(s.get("exports") or 0)
         self.s_minutes.text = str(s.get("minutes_saved") or 0)
-        self.s_streak.text = "%d 🔥" % streak
         self.s_projects.text = str(len(projects))
         self.s_projects_label.text = "project" if len(projects) == 1 else "projects"
         self.projects_count.text = state.plural(len(projects), "video") if projects else ""
         self.projects_panel.items = projects
         self.projects_panel.visible = bool(projects)
         self.no_projects.visible = not projects
+        self.stats_line.visible = bool(projects)
+        if not projects:
+            rs.RS.filmDemo(self.dom_nodes["film"])
         badges = d.get("badges") or []
         self.badges_count.text = "%d of %d" % (len([b for b in badges if b.get("got")]), len(badges))
         self.badges_panel.items = badges

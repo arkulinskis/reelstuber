@@ -124,6 +124,25 @@
     return st;
   };
 
+  /* ---------- the landing page's try-it line: the real thing (cutsFor, findFillers) on one sentence of the sample */
+  RS.wordDemo = function (el) {
+    var W = [], t = 0, cuts = [], cut = {};
+    [['Um,', .5], ['pickle', .4], ['flavored', .5], ['popcorn.', .9], ['I', .2], ['was,', .5], ['I', .2], ['was', .3], ['ready', .4], ['to', .2], ['hate', .4], ['it.', .8], ['But', .3], ['this', .3], ['is', .3], ['incredible!', .9]].forEach(function (x) { W.push([t, t + x[1] * .85, x[0]]); t += x[1]; });
+    function draw() {
+      cuts = RS.cutsFor(W, Object.keys(cut).map(Number), 0, t);
+      var left = RS.minusCuts([[0, t]], cuts).reduce(function (a, s) { return a + s[1] - s[0]; }, 0), n = Object.keys(cut).length;
+      el.innerHTML = '<p class="wd-line">' + W.map(function (w, i) { return '<button type="button" class="ct-w' + (cut[i] ? ' cut' : '') + '" data-i="' + i + '" aria-pressed="' + !!cut[i] + '">' + w[2] + '</button>'; }).join(' ') + '</p>' +
+        '<div class="wd-bar" aria-hidden="true">' + W.map(function (w, i) { return '<i class="' + (cut[i] ? 'cut' : '') + '" style="flex-grow:' + (cut[i] ? 0.0001 : w[1] - w[0]) + '"></i>'; }).join('') + '</div>' +
+        '<div class="wd-foot"><b aria-live="polite">' + left.toFixed(1) + ' seconds</b><button type="button" class="ui-btn sm ' + (n ? '' : 'lime') + '" data-um>' + (n ? 'Bring everything back' : 'Cut the um and the repeat') + '</button></div>';
+    }
+    el.onclick = function (e) {
+      var b = e.target.closest('[data-i]'), u = e.target.closest('[data-um]'), i = b && b.getAttribute('data-i');
+      if (b) { if (cut[i]) delete cut[i]; else if (Object.keys(cut).length < W.length - 1) cut[i] = 1; draw(); el.querySelector('[data-i="' + i + '"]').focus({ preventScroll: true }); }
+      else if (u) { if (Object.keys(cut).length) cut = {}; else RS.findFillers(W, 0, t).forEach(function (k) { cut[k] = 1; }); draw(); el.querySelector('[data-um]').focus({ preventScroll: true }); }
+    };
+    draw();
+  };
+
   /* ---------- the posting plan as a calendar file. Local times without a zone: 18:00 stays 18:00 wherever you are. */
   function icsText(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
   function fold(line) {  // lines are at most 75 bytes; never split inside a character

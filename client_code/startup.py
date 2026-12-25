@@ -2,6 +2,7 @@
 spinner shows meanwhile), the Privacy & Terms kit, the bridge to the JavaScript engines, then the page for the address
 in the browser bar."""
 import anvil.server
+from anvil.js import window
 
 from . import legal, router, rs, state
 from . import session_guard

@@ -1,0 +1,15 @@
+<div class="pn-row-host">
+  <div class="pn-row" anvil:name="row">
+    <a class="pn-pic" anvil:name="link" href="#home"><anvil-component type="Reelstuber.Components.StylePreview" name="pic"></anvil-component></a>
+    <div class="pn-txt">
+      <anvil-component type="Label" name="title" prop:role='["pn-title"]' bind:text="self.item['title']"></anvil-component>
+      <anvil-component type="Label" name="meta" prop:role='["fine-print"]'></anvil-component>
+    </div>
+    <label class="pn-when" anvil:name="when_box"><span class="ui-sr">Day and time to post</span><input type="datetime-local" class="ui-in" anvil:dom-node="at"></label>
+    <div class="pn-acts">
+      <anvil-component type="Button" name="copy_button" prop:text="Copy caption" prop:role='["btn", "btn-sm", "ic-copy"]'></anvil-component>
+      <anvil-component type="Button" name="done_button" prop:text="Posted" prop:role='["btn", "btn-sm", "btn-lime", "ic-check"]'></anvil-component>
+      <anvil-component type="Button" name="clear_button" prop:text="Take off the plan" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+    </div>
+  </div>
+</div>

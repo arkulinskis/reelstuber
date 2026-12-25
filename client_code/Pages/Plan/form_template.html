@@ -1,0 +1,54 @@
+<anvil-form layout="Reelstuber.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap">
+      <div class="pn-head">
+        <div>
+          <h1>Your posting plan</h1>
+          <p>Give each reel a day and a time, then put the plan in your calendar. You do the posting, so no app needs your passwords.</p>
+        </div>
+        <anvil-component type="Button" name="ics_button" prop:text="Add to my calendar" prop:role='["btn", "btn-primary", "ic-calendar"]'></anvil-component>
+      </div>
+
+      <div anvil:name="full_part">
+        <div class="pn-week">
+          <button type="button" class="ui-btn sm icon" aria-label="Week before" data-step="-1" anvil:on-dom:click="self.week_click">‹</button>
+          <anvil-component type="Label" name="week_label" prop:role='["pn-week-t"]'></anvil-component>
+          <button type="button" class="ui-btn sm icon" aria-label="Week after" data-step="1" anvil:on-dom:click="self.week_click">›</button>
+          <anvil-component type="Label" name="week_count" prop:role='["fine-print"]'></anvil-component>
+        </div>
+        <div class="pn-film" anvil:dom-node="film"></div>
+
+        <div class="pn-spread" anvil:name="spread_part">
+          <h2>Spread them out</h2>
+          <p class="muted">Pick your posting days. Reels without a time are placed one per day, best score first.</p>
+          <div class="pn-spread-in">
+            <label><span>Start</span><input type="date" class="ui-in" anvil:dom-node="start"></label>
+            <label><span>Time</span><input type="time" class="ui-in" value="18:00" anvil:dom-node="time"></label>
+            <div><span class="pn-lab">Days</span><anvil-component type="RepeatingPanel" name="days_panel" prop:item_template="Reelstuber.Items.Chip" prop:role='["rs-chips"]'></anvil-component></div>
+            <anvil-component type="Button" name="spread_button" prop:text="Spread them out" prop:role='["btn", "btn-lime", "ic-wand"]'></anvil-component>
+          </div>
+        </div>
+
+        <div anvil:name="planned_part">
+          <div class="st-sec"><h2>Coming up</h2><anvil-component type="Label" name="planned_count" prop:role='["fine-print"]'></anvil-component></div>
+          <anvil-component type="RepeatingPanel" name="planned_panel" prop:item_template="Reelstuber.Items.PlanRow" prop:role='["pn-rows"]'></anvil-component>
+        </div>
+        <div anvil:name="waiting_part">
+          <div class="st-sec"><h2>Waiting for a time</h2><anvil-component type="Label" name="waiting_count" prop:role='["fine-print"]'></anvil-component></div>
+          <anvil-component type="RepeatingPanel" name="waiting_panel" prop:item_template="Reelstuber.Items.PlanRow" prop:role='["pn-rows"]'></anvil-component>
+        </div>
+        <div anvil:name="done_part">
+          <div class="st-sec"><h2>Posted</h2><anvil-component type="Label" name="done_count" prop:role='["fine-print"]'></anvil-component></div>
+          <anvil-component type="RepeatingPanel" name="done_panel" prop:item_template="Reelstuber.Items.PlanRow" prop:role='["pn-rows"]'></anvil-component>
+        </div>
+      </div>
+
+      <div class="pn-empty" anvil:name="empty_part">
+        <i class="ic ic-calendar"></i>
+        <h2>No reels to plan yet</h2>
+        <p>Mark a reel as ready, or export it, and it shows up here.</p>
+        <a class="ui-btn primary" href="#home">Go to the Studio</a>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

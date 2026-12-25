@@ -81,7 +81,7 @@
     var thumbEvery = Math.max(1, Math.round(n / 48));
     var cv = document.createElement('canvas'); cv.width = 32; cv.height = 18;
     var g = cv.getContext('2d', { willReadFrequently: true });
-    var tc = document.createElement('canvas'); tc.width = 160; tc.height = Math.round(160 * (m.height || 9) / (m.width || 16));
+    var tc = document.createElement('canvas'); tc.width = 240; tc.height = Math.round(240 * (m.height || 9) / (m.width || 16));
     var tg = tc.getContext('2d');
     var prev = null, diffs = [], times = [];
     return RS.videoEl(m.url).then(function (v) {

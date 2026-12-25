@@ -35,19 +35,17 @@
         <span class="ui-badge warn" anvil:name="no_export">This browser can&#39;t export video. Use Chrome, Edge or Safari on a computer.</span>
       </div>
 
-      <div class="st-stats">
-        <div class="st-stat"><anvil-component type="Label" name="s_exports" prop:role='["st-num"]'></anvil-component><span>reels exported</span></div>
-        <div class="st-stat"><anvil-component type="Label" name="s_minutes" prop:role='["st-num"]'></anvil-component><span>minutes of editing saved</span></div>
-        <div class="st-stat"><anvil-component type="Label" name="s_streak" prop:role='["st-num"]'></anvil-component><span>day streak</span></div>
-        <div class="st-stat"><anvil-component type="Label" name="s_projects" prop:role='["st-num"]'></anvil-component><anvil-component type="Label" name="s_projects_label" prop:role='["t"]'></anvil-component></div>
-      </div>
-
       <div class="st-sec"><h2>Your projects</h2><anvil-component type="Label" name="projects_count" prop:role='["fine-print"]'></anvil-component></div>
       <anvil-component type="RepeatingPanel" name="projects_panel" prop:item_template="Reelstuber.Items.ProjectCard" prop:role='["st-grid"]'></anvil-component>
-      <div class="ui-empty st-empty" anvil:name="no_projects">
-        <i class="ic ic-film"></i>
-        <h3>No projects yet</h3>
-        <p>Drop a video above, or try the sample to see how it works.</p>
+      <div class="st-empty" anvil:name="no_projects">
+        <p class="st-empty-t">Nothing here yet. This is what the sample turns into: one episode, five reels.</p>
+        <div class="st-film" anvil:dom-node="film"></div>
+      </div>
+
+      <div class="st-stats" anvil:name="stats_line">
+        <div class="st-stat"><anvil-component type="Label" name="s_exports" prop:role='["st-num"]'></anvil-component><span>reels exported</span></div>
+        <div class="st-stat"><anvil-component type="Label" name="s_minutes" prop:role='["st-num"]'></anvil-component><span>minutes of editing saved</span></div>
+        <div class="st-stat"><anvil-component type="Label" name="s_projects" prop:role='["st-num"]'></anvil-component><anvil-component type="Label" name="s_projects_label" prop:role='["t"]'></anvil-component></div>
       </div>
 
       <div class="st-sec"><h2>Badges</h2><anvil-component type="Label" name="badges_count" prop:role='["fine-print"]'></anvil-component></div>
