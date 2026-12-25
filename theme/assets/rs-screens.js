@@ -78,7 +78,7 @@
     }
     function findCard() {
       var tooShort = P.duration < 8;
-      return '<div class="ui-card pj-find" data-find><h3>' + UI.icon('wand') + 'Find reels</h3>' +
+      return '<div class="pj-find" data-find><h3>' + UI.icon('wand') + 'Find reels</h3>' +
         '<div class="row"><span>Length</span>' + chips('length', LENGTHS, settings.length, function (v) { return v + 's'; }) + '</div>' +
         '<div class="row"><span>How many</span>' + chips('count', COUNTS, settings.count) + '</div>' +
         '<div class="row"><span>Vibe</span><div class="ui-seg">' + [['hype', '🔥 Hype'], ['balanced', '⚖️ Mix'], ['story', '💬 Story']].map(function (o) {
@@ -841,7 +841,14 @@
 
   UI.page('clip', { title: 'Edit reel' }, function (view, ctx) {
     var pid = ctx.args[0], cid = ctx.args[1];
-    var ctHint = [];
+    var STRAY = '<svg viewBox="0 0 22 12" width="22" height="12" aria-hidden="true"><path d="M1 6h2l2-4 3 8 3-9 3 8 2-5 2 2h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var ctHint = [], ctMemo = null;
+    /* The Cut tab's list: every word, plus the sounds no word covers (they have an empty word). */
+    function cutItems() {
+      var all = words(), key = C.start + ',' + C.end;
+      if (!ctMemo || ctMemo.all !== all || ctMemo.n !== all.length || ctMemo.key !== key || ctMemo.a !== A) ctMemo = { all: all, n: all.length, key: key, a: A, list: all.concat(RS.strays(all, A, C.start, C.end)).sort(function (x, y) { return x[0] - y[0]; }) };
+      return ctMemo.list;
+    }
     var P, C, st, M, A, plan, player, tab = lastTab, dead = false, postSeed = 0, exporting = false, selId = null, boxes = [], wallFrames = null;
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:56px;margin-bottom:16px"></div><div class="ui-skel" style="height:520px"></div></div>';
     function words() { return P.transcript && P.transcript.words || []; }
@@ -993,7 +1000,7 @@
     function layerEditor(L) {
       var D = Math.max(1, plan.outDur), isText = L.t === 'text', h = '';
       var head = isText ? '✏️ Edit text' : L.t === 'emoji' ? L.v + ' Edit sticker' : L.t === 'badge' ? '🏷️ Edit word sticker' : L.t === 'card' ? '🪪 Edit card' : '🖍️ Edit doodle';
-      h += '<div class="ui-card ce-led ce-sec" data-led><div class="ce-led-head"><b>' + esc(head) + '</b>' +
+      h += '<div class="ce-led ce-sec" data-led><div class="ce-led-head"><b>' + esc(head) + '</b>' +
         '<button type="button" class="ui-btn sm icon" data-ldup title="Duplicate" aria-label="Duplicate">' + UI.icon('copy') + '</button>' +
         '<button type="button" class="ui-btn sm danger icon" data-ldel title="Delete" aria-label="Delete">' + UI.icon('trash') + '</button>' +
         '<button type="button" class="ui-btn sm" data-ldone>' + UI.icon('check') + 'Done</button></div>';
@@ -1064,7 +1071,7 @@
           '<div class="sz-row" data-sz-row></div>' +
           '<div class="ce-trans"><button class="ui-btn icon" data-pp aria-label="Play or pause">' + UI.icon('play') + '</button>' +
           '<input type="range" data-scrub min="0" max="1000" value="0" aria-label="Position"><span class="t" data-t>0:00 / 0:00</span></div>' +
-          '<div class="ui-card ce-trim"><canvas data-trim></canvas><div class="row">' +
+          '<div class="ce-trim"><canvas data-trim></canvas><div class="row">' +
           '<span class="nudge">Start <button class="ui-btn sm icon" data-nudge="s,-0.25">‹</button><b data-sv>' + RS.fmt(C.start, true) + '</b><button class="ui-btn sm icon" data-nudge="s,0.25">›</button></span>' +
           '<span class="ui-badge lime" data-len></span>' +
           '<span class="nudge">End <button class="ui-btn sm icon" data-nudge="e,-0.25">‹</button><b data-ev>' + RS.fmt(C.end, true) + '</b><button class="ui-btn sm icon" data-nudge="e,0.25">›</button></span></div><div data-mid></div></div>'
@@ -1118,23 +1125,24 @@
       },
       /* Cut by words: the reel as text. A tapped word leaves the picture, the sound and the captions together. */
       words: function () {
-        var all = words(), rows = RS.cues(all, C.start, C.end, 14), idx = new Map(), nCut = 0;
+        var all = cutItems(), rows = words().length ? RS.cues(all, C.start, C.end, 14) : [], idx = new Map(), nCut = 0, nStray = 0;
         all.forEach(function (w, i) { idx.set(w, i); });
         if (!rows.length) return '<div class="ce-callout"><p>Write the captions first, then edit the reel by tapping words out of the text.</p><button type="button" class="ui-btn sm primary" data-tab="captions">' + UI.icon('cc') + 'Go to Captions</button></div>';
         var body = rows.map(function (r) {
           var ids = r.words.map(function (w) { return idx.get(w); }), gone = r.words.every(function (w) { return RS.isCut(st.cuts, w); });
           return '<p class="ct-line"><button type="button" class="ct-t" data-ct-line="' + ids[0] + ',' + ids[ids.length - 1] + '" aria-label="' + (gone ? 'Bring back' : 'Cut') + ' this whole line" title="' + (gone ? 'Bring back' : 'Cut') + ' this whole line">' +
             UI.icon(gone ? 'refresh' : 'scissors') + '</button><span>' + r.words.map(function (w, k) {
-              var cut = RS.isCut(st.cuts, w); if (cut) nCut++;
-              return '<button type="button" class="ct-w' + (cut ? ' cut' : '') + (ctHint.indexOf(ids[k]) >= 0 && !cut ? ' hint' : '') + '" data-ct="' + ids[k] + '" data-s="' + w[0] + '" data-e="' + w[1] + '" aria-pressed="' + cut + '">' + esc(w[2]) + '</button>'; }).join(' ') + '</span></p>'; }).join('');
+              var cut = RS.isCut(st.cuts, w); if (cut) nCut++; if (w[3]) nStray++;
+              return '<button type="button" class="ct-w' + (w[3] ? ' stray' : '') + (cut ? ' cut' : '') + (ctHint.indexOf(ids[k]) >= 0 && !cut ? ' hint' : '') + '" data-ct="' + ids[k] + '" data-s="' + w[0] + '" data-e="' + w[1] + '" aria-pressed="' + cut + '"' + (w[3] ? ' title="A sound the captions have no word for" aria-label="Sound without a word, ' + (w[1] - w[0]).toFixed(1) + ' seconds">' + STRAY + (w[1] - w[0]).toFixed(1) + ' s' : '>' + esc(w[2])) + '</button>'; }).join(' ') + '</span></p>'; }).join('');
         return '<div class="ce-sec"><div class="ct-head"><div><h3>Tap a word to cut it out</h3><p class="muted">The picture, the sound and the captions go together. Tap it again to bring it back.</p></div>' +
-          '<div class="ct-len"><b>' + plan.outDur.toFixed(1) + ' s</b><span>' + (nCut ? UI.plural(nCut, 'word') + ' cut' : 'nothing cut yet') + '</span></div></div>' +
+          '<div class="ct-len"><b>' + plan.outDur.toFixed(1) + ' s</b><span>' + (nCut ? UI.plural(nCut, 'cut') : 'nothing cut yet') + '</span></div></div>' +
           '<div class="ct-bar"><button type="button" class="ui-btn sm lime" data-ct-um>' + UI.icon('wand') + 'Cut ums and repeats</button>' +
           '<button type="button" class="ui-btn sm" data-ct-play' + (M ? '' : ' disabled') + '>' + UI.icon('play') + 'Play the cut</button>' +
           (nCut ? '<button type="button" class="ui-btn sm ghost" data-ct-undo>' + UI.icon('refresh') + 'Bring everything back</button>' : '') + '</div>' +
+          (nStray ? '<p class="ct-stray-note"><span class="ct-w stray" aria-hidden="true">' + STRAY + '</span> A sound with no word under it: an um the captions left out, a breath or a laugh. Tap it to cut it.</p>' : '') +
           '<div class="ct-text" data-ct-text>' + body + '</div></div>' +
           '<div class="ce-sec">' + RS.switchHtml('seam', 'Hide the cuts with a small zoom', st.seam, 'Every other part sits a touch closer, like a second camera.') + '</div>' +
-          '<p class="ui-hint" style="margin:0">Long pauses have their own switch: <b>Cut the silences</b> in Sound. Captions written on this device often leave out quiet ums.</p>';
+          '<p class="ui-hint" style="margin:0">Long pauses have their own switch: <b>Cut the silences</b> in Sound. If a cut lands beside the word, write the captions again: they now time each word to the voice.</p>';
       },
       captions: function () {
         var cues = RS.cues(words(), C.start, C.end, 8);
@@ -1230,7 +1238,7 @@
           '<div class="ui-row" style="margin-top:10px"><button class="ui-btn sm" data-shuffle>' + UI.icon('refresh') + 'Another idea</button><button class="ui-btn sm" data-copy>' + UI.icon('copy') + 'Copy caption + tags</button></div></div>' +
           '<div class="ce-sec"><h4>Status</h4><div class="ui-seg">' + [['draft', 'Draft'], ['ready', 'Ready to post'], ['exported', 'Exported']].map(function (s) {
             return '<button type="button" data-status="' + s[0] + '" class="' + (C.status === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
-          '<div class="ui-card ce-export ce-sec"><h3>' + UI.icon('download') + ' Export this reel</h3>' +
+          '<div class="ce-export ce-sec"><h3>' + UI.icon('download') + ' Export this reel</h3>' +
           '<p class="muted small">' + plan.outDur.toFixed(1) + 's · ' + RS.dims(st.aspect, st.quality).join('×') + ' · ' + (RS.exportExt() === 'mp4' ? 'MP4' : 'WebM') + '. Every picture is made on your device, so the length is exact even on a slow computer.</p>' +
           '<div class="ui-row">' + chips('quality', [['1080', 'Full HD'], ['720', 'Faster 720p']]) + '</div>' +
           RS.switchHtml('srt', 'Also download a captions file (.srt)', !!RS.wantSrt) +
@@ -1454,12 +1462,11 @@
     }
     /* Cut or bring back words (indexes into the project's transcript). cut: true, false or null (toggle by the first). */
     function cutWords(ids, cut) {
-      var all = words(), on = {};
+      var all = cutItems(), on = {};
       all.forEach(function (w, i) { if (w[1] > C.start && w[0] < C.end && RS.isCut(st.cuts, w)) on[i] = 1; });
       if (cut == null) cut = !on[ids[0]];
       ids.forEach(function (i) { if (cut) on[i] = 1; else delete on[i]; });
-      var inClip = all.filter(function (w) { return w[1] > C.start && w[0] < C.end; }).length;
-      if (cut && Object.keys(on).length >= inClip) { UI.toast('That would leave nothing. Keep at least one word.', 'error'); return; }
+      if (cut && !all.some(function (w, i) { return !w[3] && !on[i] && w[1] > C.start && w[0] < C.end; })) { UI.toast('That would leave nothing. Keep at least one word.', 'error'); return; }
       var box = view.querySelector('[data-ct-text]'), top = box ? box.scrollTop : 0;
       set('cuts', RS.cutsFor(all, Object.keys(on).map(Number), C.start, C.end), true);
       box = view.querySelector('[data-ct-text]'); if (box) box.scrollTop = top;
@@ -1785,13 +1792,16 @@
       if ((b = t.closest('[data-ct]'))) { cutWords([+b.getAttribute('data-ct')], null); return; }
       if ((b = t.closest('[data-ct-line]'))) {
         var ln = b.getAttribute('data-ct-line').split(','), ids = []; for (var li = +ln[0]; li <= +ln[1]; li++) ids.push(li);
-        cutWords(ids, !ids.every(function (i) { return RS.isCut(st.cuts, words()[i]); })); return;
+        cutWords(ids, !ids.every(function (i) { return RS.isCut(st.cuts, cutItems()[i]); })); return;
       }
       if (t.closest('[data-ct-undo]')) { set('cuts', [], true); drawTrim(); return; }
       if (t.closest('[data-ct-um]')) {
-        var ums = RS.findFillers(words(), C.start, C.end).filter(function (i) { return !RS.isCut(st.cuts, words()[i]); });
+        // ums and repeats among the words, plus short sounds without a word (longer ones are often laughs: those stay a choice)
+        var ci = cutItems(), wd = words(), ums = RS.findFillers(wd, C.start, C.end).map(function (i) { return ci.indexOf(wd[i]); });
+        ci.forEach(function (w, i) { if (w[3] && w[1] - w[0] <= 0.8) ums.push(i); });
+        ums = ums.filter(function (i) { return !RS.isCut(st.cuts, ci[i]); });
         if (!ums.length) { UI.toast('No ums or repeated words left in this reel.', 'ok'); return; }
-        RS.gate('One-tap cut for ums and repeats', false, function () { cutWords(ums, true); UI.toast('Cut ' + UI.plural(ums.length, 'word') + '. Tap any of them to bring it back.', 'ok'); });
+        RS.gate('One-tap cut for ums and repeats', false, function () { cutWords(ums, true); UI.toast('Made ' + UI.plural(ums.length, 'cut') + '. Tap any of them to bring it back.', 'ok'); });
         return;
       }
       if (t.closest('[data-ct-play]')) { if (player) player.seekOut(0).then(function () { player.play(); }); return; }

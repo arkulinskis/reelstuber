@@ -423,7 +423,7 @@
     "    self.postMessage({ id, type: 'run' });",
     "    let out, level = 'word';",
     "    try { out = await asr(audio, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5 }); }",
-    "    catch (err) { level = 'segment'; out = await asr(audio, { return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 }); }",
+    "    catch (err) { console.warn('word timing failed', err); level = 'segment'; out = await asr(audio, { return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 }); }",
     "    self.postMessage({ id, type: 'done', level, chunks: out.chunks || [], text: out.text || '' });",
     "  } catch (err) { self.postMessage({ id, type: 'error', error: String(err && err.message || err) }); }",
     "};"].join('\n');
@@ -435,7 +435,8 @@
     worker.onerror = function (e) { Object.keys(jobs).forEach(function (k) { jobs[k]({ type: 'error', error: e.message || 'The caption helper couldn\'t start.' }); }); };
     return worker;
   }
-  RS.MODELS = { en: 'onnx-community/whisper-tiny.en', multi: 'onnx-community/whisper-tiny' };
+  // the "_timestamped" exports are the same models with word timing; the plain ones only time whole sentences
+  RS.MODELS = { en: 'onnx-community/whisper-tiny.en_timestamped', multi: 'onnx-community/whisper-tiny_timestamped' };
   /* ranges: [[s, e], ...] in source time. Resolves to words [[s, e, w], ...]. */
   RS.transcribe = function (m, ranges, lang, onProgress) {
     var prog = onProgress || function () {}, model = RS.MODELS[lang] || RS.MODELS.en;
@@ -445,7 +446,7 @@
       function nextRange() {
         if (i >= ranges.length) return words;
         var r = ranges[i], s = Math.max(0, r[0] - 0.3), e = Math.min(au.data.length / 16000, r[1] + 0.3);
-        var audio = au.data.slice(Math.floor(s * 16000), Math.floor(e * 16000));
+        var audio = au.data.slice(Math.floor(s * 16000), Math.floor(e * 16000)), part = [];
         return new Promise(function (res, rej) {
           var id = ++jobSeq;
           jobs[id] = function (msg) {
@@ -459,9 +460,10 @@
           (msg.chunks || []).forEach(function (c) {
             var ts = c.timestamp || [], cs = (ts[0] || 0) + s, ce = (ts[1] == null ? (ts[0] || 0) + 0.4 : ts[1]) + s, txt = String(c.text || '').trim();
             if (!txt) return;
-            if (msg.level === 'word' && txt.indexOf(' ') < 0) words.push([+cs.toFixed(3), +Math.max(cs + 0.05, ce).toFixed(3), txt.slice(0, 40)]);
+            if (msg.level === 'word' && txt.indexOf(' ') < 0) part.push([+cs.toFixed(3), +Math.max(cs + 0.05, ce).toFixed(3), txt.slice(0, 40)]);
             else words = words.concat(RS.spread(txt, cs, Math.max(cs + 0.3, ce)));
           });
+          words = words.concat(RS.snapWords(part, au.data.subarray(Math.floor(s * 16000), Math.floor(e * 16000)), 16000, s));
           i++;
           return nextRange();
         });

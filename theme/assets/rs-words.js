@@ -2,6 +2,8 @@
    uploads: everything here is plain arithmetic on the transcript [[start, end, word], ...] in source seconds.
      RS.isCut / cutsFor / setCuts    style.cuts = [[s, e], ...]: parts taken out of the reel (RS.plan removes them)
      RS.findFillers(words, s, e)     ums and words said twice -> word indexes to suggest
+     RS.snapWords(words, data, rate, t0)   word times that hug the voice (the model lets a word swallow the pause before it)
+     RS.strays(words, a, s, e)       sounds no caption word covers: the ums the model left out -> [[s, e, '', 1], ...]
      RS.finishSentence(...)          a clip that starts and ends on whole sentences
      RS.shiftWords(...)              move caption words earlier or later
      RS.safeIssues(style, layers)    what the apps' own buttons would cover
@@ -65,6 +67,48 @@
       }
     }
     return Object.keys(hit).map(Number).sort(function (a, b) { return a - b; });
+  };
+
+  /* ---------- the voice itself: where is there sound? */
+  function runs(on, n, join) {  // [from, to) index runs where on(i); holes up to `join` long are bridged
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      if (!on(i)) continue;
+      var last = out[out.length - 1];
+      if (last && i - last[1] <= join) last[1] = i + 1; else out.push([i, i + 1]);
+    }
+    return out;
+  }
+  RS.snapWords = function (words, data, rate, t0) {
+    var H = 0.01, hop = Math.round(rate * H), n = Math.floor(data.length / hop), env = new Float32Array(n), i, j;
+    if (n < 50) return words;
+    for (i = 0; i < n; i++) { var q = 0, o = i * hop; for (j = 0; j < hop; j++) q += data[o + j] * data[o + j]; env[i] = 10 * Math.log10(q / hop + 1e-9); }
+    var so = Array.from(env).sort(function (a, b) { return a - b; }), floor = so[Math.floor(n * 0.1)], loud = so[Math.floor(n * 0.95)];
+    if (loud - floor < 15) return words;  // music or noise all the way through: nothing to hold on to
+    var thr = Math.max(floor + (loud - floor) * 0.3, loud - 35);
+    return words.map(function (w) {
+      var a = Math.max(0, Math.round((w[0] - t0) / H)), b = Math.min(n, Math.round((w[1] - t0) / H));
+      var ps = runs(function (k) { return env[a + k] > thr; }, b - a, 11).filter(function (p) { return p[1] - p[0] >= 3; });
+      if (!ps.length) return w;
+      var pick = [ps[0][0], ps[ps.length - 1][1]], len = String(w[2]).replace(/[^\p{L}\p{N}]/gu, '').length;
+      if (ps.length > 1 && (b - a) * H > 0.25 + 0.07 * len) {  // far too long for its letters: two sounds under one word
+        if (/[.!?,;:…]$/.test(w[2])) pick = ps[0];
+        else if (b - a - ps[ps.length - 1][1] <= 3) pick = ps[ps.length - 1];
+        else pick = ps.reduce(function (x, y) { return y[1] - y[0] > x[1] - x[0] ? y : x; });
+      }
+      var s = a + pick[0], e = a + pick[1];
+      if (e - s < 12) { if (b - e <= 3) s = Math.max(a, e - 12); else e = Math.min(b, s + 12); }
+      return [+(t0 + s * H).toFixed(3), +(t0 + e * H).toFixed(3)].concat(w.slice(2));
+    });
+  };
+  RS.strays = function (words, a, s, e) {
+    if (!a || !a.env || !words || !words.length || a.loud - a.floor < 15) return [];
+    var H = a.hop, i0 = Math.floor(s / H), n = Math.min(a.env.length, Math.ceil(e / H)) - i0, thr = Math.max(a.thr, a.loud - 28);
+    if (n < 1) return [];
+    var said = new Uint8Array(n);
+    words.forEach(function (w) { for (var i = Math.max(0, Math.floor((w[0] - 0.06) / H) - i0); i < Math.min(n, Math.ceil((w[1] + 0.06) / H) - i0); i++) said[i] = 1; });
+    return runs(function (i) { return !said[i] && a.env[i0 + i] > thr; }, n, 1).filter(function (r) { var d = (r[1] - r[0]) * H; return d > 0.17 && d < 3; })
+      .map(function (r) { return [+((i0 + r[0]) * H).toFixed(3), +((i0 + r[1]) * H).toFixed(3), '', 1]; });
   };
 
   /* ---------- whole sentences */
