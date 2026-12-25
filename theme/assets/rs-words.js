@@ -143,17 +143,19 @@
     draw();
   };
 
-  /* ---------- the posting plan as a calendar file. Local times without a zone: 18:00 stays 18:00 wherever you are. */
-  function icsText(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  /* ---------- the posting plan as a calendar file. A post goes out at one moment, so times are
+     written in UTC: every calendar shows them in its own zone, and none has to guess (some read a time without a zone as UTC). */
+  function icsText(t) { return String(t || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
   function fold(line) {  // lines are at most 75 bytes; never split inside a character
     var enc = new TextEncoder(), out = [], cur = '', n = 0;
     Array.from(line).forEach(function (ch) { var b = enc.encode(ch).length; if (n + b > 73) { out.push(cur); cur = ' '; n = 1; } cur += ch; n += b; });
     out.push(cur); return out.join('\r\n');
   }
-  function stamp(d) { function p(x) { return String(x).padStart(2, '0'); } return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + 'T' + p(d.getHours()) + p(d.getMinutes()) + '00'; }
+  function stamp(d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); }  // 20261230T230000Z
   RS.ics = function (events) {
-    var now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reelstuber//Posting plan//EN', 'CALSCALE:GREGORIAN'];
+    var now = stamp(new Date()), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reelstuber//Posting plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
     events.forEach(function (x) {
+      if (isNaN(new Date(x.at))) return;
       var a = new Date(x.at), b = new Date(a.getTime() + 15 * 60000);
       L.push('BEGIN:VEVENT', 'UID:' + String(x.id).replace(/[^\w-]/g, '-') + '@reelstuber', 'DTSTAMP:' + now, 'DTSTART:' + stamp(a), 'DTEND:' + stamp(b),
         'SUMMARY:' + icsText('Post: ' + x.title), 'DESCRIPTION:' + icsText(x.text), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText('Post: ' + x.title), 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT');

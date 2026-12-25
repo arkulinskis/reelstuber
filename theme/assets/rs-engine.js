@@ -987,10 +987,12 @@
         return new Promise(function (resolve, reject) {
           rec.onstop = function () { resolve(new Blob(chunks, { type: mime.split(';')[0] })); };
           rec.onerror = function (e) { reject(e.error || new Error('Recording failed.')); };
-          rec.start(500);
+          rec.start(500); rec.pause();   // the clock only runs while pictures arrive (tick resumes it; a stall pauses it)
+          v.onwaiting = function () { if (rec.state === 'recording') rec.pause(); };
           var useVFC = 'requestVideoFrameCallback' in v, pending = false, seeking = false;
           function tick() {
             if (ended || seeking) return;
+            if (rec.state === 'paused') rec.resume();
             if (opts.signal && opts.signal.aborted) { ended = true; v.pause(); try { rec.stop(); } catch (e) {} reject(Object.assign(new Error('Export cancelled.'), { cancelled: true })); return; }
             var s = plan.segs[segI], t = v.currentTime;
             var o = outBase + (t - s[0]) / st.speed;
@@ -1009,7 +1011,7 @@
               v.pause(); rec.pause(); seeking = true; if (pipV) pipV.pause();
               RS.seek(v, plan.segs[segI][0]).then(function () {
                 RS.render(g, W, H, v, plan, v.currentTime, outBase);
-                rec.resume(); seeking = false; return v.play();
+                seeking = false; return v.play();
               }).then(schedule, reject);
               return;
             }

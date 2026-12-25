@@ -716,7 +716,7 @@
     }
     function exportList(list) {
       var signal = { aborted: false };
-      var m = UI.modal('<h2>Export ' + UI.plural(list.length, 'reel') + '</h2><p class="muted">Each reel plays through once while it records, so this takes about as long as the clips. Keep this tab open.</p>' +
+      var m = UI.modal('<h2>Export ' + UI.plural(list.length, 'reel') + '</h2><p class="muted">Made on your device, picture by picture. A slow computer takes longer; the reels come out the same. Keep this tab open.</p>' +
         '<label class="ui-field"><span>Quality</span><select data-q><option value="1080">Full HD (1080p)</option><option value="720">Faster (720p)</option></select></label>' +
         '<div class="pj-queue">' + list.map(function (c, i) { return '<div class="q" data-q-i="' + i + '"><span class="ui-badge">#' + (P.clips.indexOf(c) + 1) + '</span><span class="grow">' + esc(c.title) + '</span><span data-q-st class="small muted">' + Math.round(c.end - c.start) + 's</span></div>'; }).join('') + '</div>' +
         '<canvas class="pj-exp-canvas" data-cv hidden></canvas><div class="rs-progress" data-bar-box hidden><i data-bar></i></div>' +
@@ -733,7 +733,7 @@
             draw(); return;
           }
           var c = list[i], row = el.querySelector('[data-q-i="' + i + '"]');
-          row.classList.add('on'); row.querySelector('[data-q-st]').textContent = 'recording…';
+          row.classList.add('on'); row.querySelector('[data-q-st]').textContent = 'working…';
           var plan = RS.plan(c, words(), A);
           RS.exportClip(M, plan, { quality: q, signal: signal, onProgress: function (f, canvas) {
             el.querySelector('[data-bar]').style.width = Math.round(f * 100) + '%';
@@ -1231,7 +1231,7 @@
           '<div class="ce-sec"><h4>Status</h4><div class="ui-seg">' + [['draft', 'Draft'], ['ready', 'Ready to post'], ['exported', 'Exported']].map(function (s) {
             return '<button type="button" data-status="' + s[0] + '" class="' + (C.status === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
           '<div class="ui-card ce-export ce-sec"><h3>' + UI.icon('download') + ' Export this reel</h3>' +
-          '<p class="muted small">' + plan.outDur.toFixed(1) + 's · ' + RS.dims(st.aspect, st.quality).join('×') + ' · ' + (/mp4/.test(RS.recorderType() || '') ? 'MP4' : 'WebM') + '. It plays through once while it records, right here on your device.</p>' +
+          '<p class="muted small">' + plan.outDur.toFixed(1) + 's · ' + RS.dims(st.aspect, st.quality).join('×') + ' · ' + (RS.exportExt() === 'mp4' ? 'MP4' : 'WebM') + '. Every picture is made on your device, so the length is exact even on a slow computer.</p>' +
           '<div class="ui-row">' + chips('quality', [['1080', 'Full HD'], ['720', 'Faster 720p']]) + '</div>' +
           RS.switchHtml('srt', 'Also download a captions file (.srt)', !!RS.wantSrt) +
           '<button class="ui-btn primary lg block" data-export style="margin-top:8px"' + (M && RS.canExport() ? '' : ' disabled') + '>' + UI.icon('download') + 'Export reel</button>' +
@@ -1650,11 +1650,11 @@
       if (player) player.pause();
       exporting = true;
       var signal = { aborted: false }, done = false;
-      var m = UI.modal('<h2>Exporting “' + esc(C.title) + '”</h2><p class="muted" data-exp-msg>Recording on your device… keep this tab open.</p>' +
+      var m = UI.modal('<h2>Exporting “' + esc(C.title) + '”</h2><p class="muted" data-exp-msg>Making it on your device, picture by picture. Keep this tab open.</p>' +
         '<canvas class="ce-exp-canvas" data-exp-cv></canvas><div class="rs-progress"><i data-exp-bar></i></div>' +
         '<div class="ui-row end" style="margin-top:14px"><button class="ui-btn ghost" data-close>Cancel</button></div>', { onclose: function () { if (!done) signal.aborted = true; exporting = false; } });
       var el = m.el, cv = el.querySelector('[data-exp-cv]');
-      if ((st.layers || []).some(function (L) { return L.behind; }) && !RS.person.ready) el.querySelector('[data-exp-msg]').textContent = 'Loading the person cut-out, then recording on your device… keep this tab open.';
+      if ((st.layers || []).some(function (L) { return L.behind; }) && !RS.person.ready) el.querySelector('[data-exp-msg]').textContent = 'Loading the person cut-out, then making it on your device. Keep this tab open.';
       RS.exportClip(M, plan, { quality: st.quality, music: RS.musicFiles[C.id] || null, signal: signal, onProgress: function (f, canvas) {
         el.querySelector('[data-exp-bar]').style.width = Math.round(f * 100) + '%';
         var r = 320 / canvas.height; cv.width = Math.round(canvas.width * r); cv.height = 320; cv.getContext('2d').drawImage(canvas, 0, 0, cv.width, cv.height);
