@@ -27,6 +27,8 @@ SHAPES = ["arrow", "ring", "underline", "sparkles", "heart", "star"]
 ANIMS = ["none", "pop", "fade", "slide", "drop", "spin", "type", "zoom"]
 LOOPS = ["none", "wiggle", "float", "pulse", "shake", "spin"]
 MAX_LAYERS = 24
+MAX_CUTS = 200
+WHEN = re.compile(r"^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$")
 LAYER_SPEC = {
     "x": ("num", 0, 1), "y": ("num", 0, 1), "size": ("num", 0.2, 5), "rot": ("num", -180, 180),
     "s": ("num", 0, 900), "e": ("num", 0, 900), "all": ("bool",),
@@ -56,6 +58,8 @@ SPEC = {
     "transScenes": ("bool",), "layers": ("layers",),
     "grade": ("enum", GRADES), "gradeAmt": ("num", 0, 1), "gradeWipe": ("bool",),
     "pipPos": ("enum", ["tl", "tr", "bl", "br"]), "pipSize": ("num", 0.25, 0.6), "pipName": ("str", 80), "wall": ("bool",),
+    # cuts = parts of the source taken out of the reel by their words; seam = a small zoom hides those cuts
+    "cuts": ("cuts",), "seam": ("bool",),
 }
 KIT_EXTRA = {"hashtags": ("str", 200)}
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -89,7 +93,23 @@ def clean(style, extra=None):
             out[k] = C.text(v, rule[1])
         elif kind == "layers":
             out[k] = clean_layers(v)
+        elif kind == "cuts":
+            out[k] = clean_cuts(v)
     return out
+
+
+def clean_cuts(cuts):
+    """[[start, end], ...] in source seconds, sorted. Bad ones are dropped."""
+    out = []
+    for c in (cuts if isinstance(cuts, list) else [])[:MAX_CUTS]:
+        if not isinstance(c, (list, tuple)) or len(c) != 2:
+            continue
+        s, e = c
+        if isinstance(s, bool) or isinstance(e, bool) or not isinstance(s, (int, float)) or not isinstance(e, (int, float)):
+            continue
+        if 0 <= s < e <= 86400:
+            out.append([round(float(s), 3), round(float(e), 3)])
+    return sorted(out)
 
 
 def clean_layers(layers):
@@ -120,7 +140,13 @@ def clean_kit(kit):
 def clean_post(post):
     if not isinstance(post, dict):
         return {}
-    return {"caption": C.text(post.get("caption"), 2200, multiline=True), "hashtags": C.text(post.get("hashtags"), 300)}
+    out = {"caption": C.text(post.get("caption"), 2200, multiline=True), "hashtags": C.text(post.get("hashtags"), 300)}
+    # the posting plan: when it goes out ("2026-12-29T18:00", the person's own clock) and whether it has been posted
+    if isinstance(post.get("at"), str) and WHEN.match(post["at"]):
+        out["at"] = post["at"]
+    if post.get("done"):
+        out["done"] = True
+    return out
 
 
 def clean_words(words, limit=20000):

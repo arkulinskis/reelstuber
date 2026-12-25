@@ -28,9 +28,10 @@
   RS.plan = function (clip, words, analysis) {
     var st = RS.fullStyle(clip.style);
     var segs = st.cutSilence ? RS.keepRanges(analysis, clip.start, clip.end, st.silence) : [[clip.start, clip.end]];
+    segs = RS.minusCuts(segs, st.cuts);
     var srcLen = segs.reduce(function (a, s) { return a + s[1] - s[0]; }, 0);
     var plan = { clip: clip, st: st, segs: segs, srcLen: srcLen, outDur: srcLen / st.speed, analysis: analysis,
-      cues: st.captions ? RS.cues(words, clip.start, clip.end, st.capWords) : [], joins: [] };
+      cues: st.captions ? RS.cues(RS.keptWords(words, st.cuts), clip.start, clip.end, st.capWords) : [], joins: [] };
     // where a cut transition plays: the jump cuts, and (if asked) the video's own scene changes
     var acc = 0, joins = [];
     segs.forEach(function (sg, i) { if (i) joins.push(acc / st.speed); acc += sg[1] - sg[0]; });
@@ -92,6 +93,12 @@
     for (var k = 0; k < 6; k++) m = Math.max(m, RS.levelAt(plan.analysis, t - k * 0.05));
     return 1 + 0.075 * ease((m - 0.62) / 0.38);
   }
+  /* Cut by words: every other part is a touch closer, so a cut reads as a second camera angle and not as a jump. */
+  function seamAt(plan, t) {
+    if (!plan.st.seam || !plan.st.cuts || !plan.st.cuts.length || plan.segs.length < 2) return 1;
+    for (var i = plan.segs.length - 1; i > 0; i--) if (t >= plan.segs[i][0] - 0.02) return i % 2 ? 1.09 : 1;
+    return 1;
+  }
   function wrapWords(g, items, maxW, gap) {
     var lines = [[]], lw = 0;
     items.forEach(function (it) {
@@ -113,10 +120,10 @@
     g.save();
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     if (sw && sh && st.layout === 'pip') {
-      cover(g, src, sw, sh, 0, 0, W, H, st.zoom * punchAt(plan, tSrc), st.fx, st.fy);
+      cover(g, src, sw, sh, 0, 0, W, H, st.zoom * punchAt(plan, tSrc) * seamAt(plan, tSrc), st.fx, st.fy);
       drawPip(g, W, H, u, src, sw, sh, plan);
     } else if (sw && sh) {
-      var pz = punchAt(plan, tSrc), z = st.zoom * pz;
+      var pz = punchAt(plan, tSrc) * seamAt(plan, tSrc), z = st.zoom * pz;
       if (st.layout === 'split') {
         var h1 = Math.round(H * st.split);
         cover(g, src, sw, sh, 0, 0, W, h1, z, st.fx, st.fy);
@@ -820,7 +827,7 @@
     }
     if (st.cta && st.ctaText && D > 5 && D - t < 2.6) {
       var cp = still ? 1 : popIn((2.6 - (D - t)) / 0.35);
-      sticker(g, st.ctaText, W / 2, H * 0.88, W * 0.7, 48 * u, '#FF3D8B', INK, u, 0.03, Math.max(0.01, cp));
+      sticker(g, st.ctaText, W / 2, H * (st.aspect === '9:16' ? 0.795 : 0.88), W * 0.7, 48 * u, '#FF3D8B', INK, u, 0.03, Math.max(0.01, cp));
     }
     if (st.progress && D > 0) {
       var bh = 14 * u;
@@ -998,6 +1005,7 @@
               outBase += (s[1] - s[0]) / st.speed;
               segI++;
               if (segI >= plan.segs.length) { ended = true; v.pause(); if (music) music.pause(); RS.render(g, W, H, v, plan, t, plan.outDur - 0.001); setTimeout(function () { rec.stop(); }, 120); return; }
+              vg.gain.cancelScheduledValues(now); vg.gain.setTargetAtTime(0, now, 0.004);  // no click at the cut
               v.pause(); rec.pause(); seeking = true; if (pipV) pipV.pause();
               RS.seek(v, plan.segs[segI][0]).then(function () {
                 RS.render(g, W, H, v, plan, v.currentTime, outBase);
@@ -1025,7 +1033,7 @@
 
   /* ------------------------------------------------------------------ .srt timed to the exported reel */
   RS.srt = function (plan, words) {
-    var cues = RS.cues(words, plan.clip.start, plan.clip.end, Math.max(plan.st.capWords, 4)), n = 0;
+    var cues = RS.cues(RS.keptWords(words, plan.st.cuts), plan.clip.start, plan.clip.end, Math.max(plan.st.capWords, 4)), n = 0;
     function ts(s) { s = Math.max(0, s); var ms = Math.round(s * 1000); var h = Math.floor(ms / 3600000), mi = Math.floor(ms / 60000) % 60, se = Math.floor(ms / 1000) % 60;
       return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') + ':' + String(se).padStart(2, '0') + ',' + String(ms % 1000).padStart(3, '0'); }
     return cues.map(function (c) {

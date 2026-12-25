@@ -76,7 +76,8 @@
     hook: '', hookSecs: 3, hookBg: '#C6F432', part: '', handle: '', handlePos: 'tr', progress: true, progColor: '#FF3D8B', cta: false, ctaText: 'Follow for part 2 👀',
     speed: 1, cutSilence: false, silence: 0.5, vol: 1, musicName: '', musicVol: 0.25, duck: true, quality: '1080',
     transIn: 'fade', transOut: 'fade', transCut: 'none', transLen: 0.4, transScenes: false, layers: [],
-    grade: 'none', gradeAmt: 0.75, gradeWipe: false, pipPos: 'tl', pipSize: 0.38, pipName: '', wall: false
+    grade: 'none', gradeAmt: 0.75, gradeWipe: false, pipPos: 'tl', pipSize: 0.38, pipName: '', wall: false,
+    cuts: [], seam: true  // cuts: parts taken out by their words (rs-words.js); seam: a small zoom hides those cuts
   };
   RS.FONTS = ['Anton', 'Bangers', 'Luckiest Guy', 'Bungee', 'Titan One', 'Lilita One', 'Rubik Mono One', 'Permanent Marker', 'Pacifico', 'Bricolage Grotesque', 'DM Sans', 'Playfair Display'];
   /* Colour grades (style.grade), drawn with blend modes in RS.grade (_c_engine.html). Keep in step with GRADES in Styles.py. */
@@ -148,6 +149,7 @@
     if (st.transIn === undefined && st.fadeIn === false) out.transIn = 'none';    // clips saved before transitions
     if (st.transOut === undefined && st.fadeOut === false) out.transOut = 'none';
     delete out.fadeIn; delete out.fadeOut;
+    out.cuts = (Array.isArray(st.cuts) ? st.cuts : []).map(function (c) { return [c[0], c[1]]; });
     out.layers = (Array.isArray(st.layers) ? st.layers : []).map(function (L) { return Object.assign({}, L); });
     return out;
   };
@@ -281,6 +283,7 @@
       if (!f) return fail('That clip isn\'t here any more.');
       f.p.clips.forEach(function (c) { if (c.idx > f.c.idx) c.idx++; });
       var copy = Object.assign(JSON.parse(JSON.stringify(f.c)), { id: RS.uid('c'), idx: f.c.idx + 1, title: f.c.title + ' (copy)', source: 'copy', status: 'draft', export_count: 0, exported_at: null, edited: false });
+      if (copy.post) { delete copy.post.at; delete copy.post.done; }
       f.p.clips.push(copy); Lsave(d);
       return Promise.resolve({ ok: true, clip: copy, clips: full(f.p).clips });
     },
@@ -310,6 +313,20 @@
       if (UI.me) return UI.api('brand_save', kit).then(function (r) { return r.kit; });
       var d = L(); d.brand = kit; Lsave(d);
       return Promise.resolve(kit);
+    },
+    /* Every reel that's ready or exported, across projects, for the posting plan (server: Studio.plan_get). */
+    plan: function () {
+      if (UI.me) return UI.api('plan_get').then(function (r) { return r.reels; });
+      var out = [];
+      L().projects.forEach(function (p) {
+        (p.clips || []).forEach(function (c) {
+          if (c.status === 'draft' && !(c.post && c.post.at)) return;
+          var kw = RS.wordsIn(p.transcript && p.transcript.words, c.start, c.end);
+          out.push(JSON.parse(JSON.stringify({ id: c.id, project_id: p.id, project: p.title, sample: !!p.sample, thumb: p.thumb || '', title: c.title, seconds: c.end - c.start,
+            score: c.score, status: c.status, style: c.style, start: c.start, post: c.post || {}, words: kw.slice(0, 120) })));
+        });
+      });
+      return Promise.resolve(out);
     },
     localProjects: function () { return L().projects; },
     forgetLocal: function (ids) { var d = L(); d.projects = d.projects.filter(function (p) { return ids.indexOf(p.id) < 0; }); Lsave(d); }

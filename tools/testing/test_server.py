@@ -246,6 +246,24 @@ assert got == {"first_cut", "hat_trick"}, got
 ok(call("clip_delete", c1["id"]))
 assert call("studio_home")["stats"]["exports"] == 4, "deleting a clip keeps its exports in the stats"
 
+# ---------------------------------------------------------------------------------- posting plan + cut by words
+as_user(None)
+assert denied("plan_get")
+as_user(ana)
+pc = [c for c in call("project_get", pid)["project"]["clips"]][0]
+sv = ok(call("clip_save", pc["id"], {"post": {"caption": "Hi", "hashtags": "#a", "at": "2026-12-29T18:00", "done": 0}, "style": {"cuts": [[5, 6], [1, 2], [4, 3], "x", [True, 2]], "seam": False}}))["clip"]
+assert sv["post"] == {"caption": "Hi", "hashtags": "#a", "at": "2026-12-29T18:00"} and sv["style"] == {"cuts": [[1.0, 2.0], [5.0, 6.0]], "seam": False}, sv
+assert "at" not in ok(call("clip_save", pc["id"], {"post": {"caption": "Hi", "at": "tomorrow"}}))["clip"]["post"]
+ok(call("clip_save", pc["id"], {"post": {"caption": "Hi", "at": "2026-12-29T18:00"}}))
+plan = ok(call("plan_get"))["reels"]
+assert any(r["id"] == pc["id"] and r["post"]["at"] == "2026-12-29T18:00" for r in plan) and all(r["status"] != "draft" or r["post"].get("at") for r in plan)
+dup = ok(call("clip_duplicate", pc["id"]))["clip"]
+assert "at" not in dup["post"], "a copy isn't planned"
+ok(call("clip_delete", dup["id"]))
+as_user(bob)
+assert not ok(call("plan_get"))["reels"], "plans are private"
+as_user(ana)
+
 # ---------------------------------------------------------------------------------- brand kit + templates
 as_user(None)
 assert denied("brand_save", {})

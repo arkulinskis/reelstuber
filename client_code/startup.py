@@ -17,4 +17,5 @@ if state.me():
     legal.refresh_soon()
 from . import lifetime  # one-time unlock: free until the App Secret stripe_secret_key is set
 lifetime.handle_return()
+window.RS_GATE = lifetime.gate   # the JavaScript editors ask before a paid feature (RS.gate in rs-screens.js)
 router.start()

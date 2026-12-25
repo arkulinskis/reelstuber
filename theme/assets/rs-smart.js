@@ -191,6 +191,13 @@
       picked.push(c);
     }
     picked.sort(function (x, y) { return x.s - y.s; });
+    // whole sentences: the clip starts where a thought starts and lets the payoff land, without running into its neighbours
+    if (words && words.length) picked.forEach(function (c, k) {
+      var f = RS.finishSentence(words, c.s, c.e, D); if (!f) return;
+      var before = picked[k - 1], after = picked[k + 1];
+      if ((before && f.start < before.e - 0.5) || (after && f.end > after.s + 0.5)) return;
+      c.s = f.start; c.e = f.end;
+    });
     return picked.map(function (c, i) {
       var rank = all.indexOf(c.total) / Math.max(1, all.length - 1);
       var lbl = label(c.n), inWords = (words || []).filter(function (w) { return w[0] >= c.s && w[0] < c.e; });

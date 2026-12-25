@@ -4,6 +4,13 @@
    Also RS.startProject / RS.startSample (from web/pages/home.html): open a video, make the project, go to it. */
 (function () {
   var esc = UI.esc;
+  /* Lifetime access: startup.py sets window.RS_GATE = lifetime.gate (True while payments are off; otherwise it shows the
+     offer and answers False). wasFree: a feature that was free before payments, so early accounts keep it. */
+  RS.gate = function (feature, wasFree, run) {
+    var ok = window.RS_GATE ? window.RS_GATE(feature, !!wasFree) : true;
+    if (ok === true) { run(); return; }
+    Promise.resolve(ok).then(function (yes) { if (yes) run(); }, function (e) { UI.toast('We couldn\'t check your access. Please try again.', 'error'); console.error(e); });
+  };
   function prettyName(name) {
     return String(name || 'My video').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'My video';
   }
@@ -45,7 +52,7 @@
     var pid = ctx.args[0], autoFind = ctx.args[1] === 'find';
     var P = null, M = null, A = null, analyzing = null, sel = null, inT = null, outT = null, dead = false, raf = 0, stopAt = null, busy = false;
     var settings = { length: 30, count: 5, vibe: 'balanced', replace: true };
-    var thumbImgs = [];
+    var thumbImgs = [], film = null;
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:60px;margin-bottom:18px"></div><div class="ui-skel" style="height:420px"></div></div>';
 
     function words() { return P.transcript && P.transcript.words || []; }
@@ -92,6 +99,7 @@
         '<div class="pj-meta"><span>' + RS.fmt(P.duration) + '</span><span>·</span><span>' + (P.width ? P.width + '×' + P.height : '') + '</span><span>·</span><span>' + RS.size(P.file_size) + '</span>' +
         (P.sample ? '<span class="rs-sticker">🍿 Sample</span>' : '') + '<span class="pj-cap ui-badge' + (tr ? ' lime' : '') + '">' + UI.icon('cc') + (tr ? UI.plural(tr, 'caption word') : 'No captions yet') + '</span></div></div>' +
         '<div class="pj-menu"><button class="ui-btn sm" data-pmore>' + UI.icon('more') + 'More</button></div></div>' +
+        (M ? '<section class="pj-film" data-film aria-label="Your video as a strip of film"><p class="pj-film-tip" data-film-tip></p></section>' : '') +
         '<div class="pj-grid"><div>' +
         (M ? '<div class="pj-stage"><div class="pj-video" data-video><button class="big-play" data-play-big aria-label="Play">' + UI.icon('play') + '</button></div>' +
           '<div class="pj-tl-wrap"><span data-tl-msg hidden>Reading your video…</span><canvas class="pj-tl" data-tl></canvas><div class="pj-ctrl">' +
@@ -107,11 +115,45 @@
         '<div><div class="pj-clips-head"><h3>Clips <span class="muted">(' + P.clips.length + ')</span></h3>' +
         (P.clips.length && M ? '<div class="ui-row">' + (drafts ? '<button class="ui-btn sm lime" data-review>' + UI.icon('eye') + 'Review (' + drafts + ')</button>' : '') +
           '<button class="ui-btn sm" data-export-all' + (exportable ? '' : ' disabled') + '>' + UI.icon('download') + 'Export all (' + exportable + ')</button></div>' : '') + '</div>' +
+        midHtml() +
         (P.clips.length ? '<div class="pj-clips">' + P.clips.map(clipRow).join('') + '</div>'
           : '<div class="ui-empty">' + UI.icon('scissors') + '<h3>No clips yet</h3><p>Tap <b>Find my reels</b>, or mark In and Out on the timeline and add one.</p></div>') +
         '</div></div></div></div>';
-      if (M) mountVideo();
+      if (M) { mountVideo(); mountFilm(); }
       else wireRelink();
+    }
+    /* Drafts that stop in the middle of a sentence (clips found before there were captions). */
+    function midDrafts() { return P.clips.filter(function (c) { return c.status === 'draft' && RS.endsMidSentence(words(), c.start, c.end) && RS.finishSentence(words(), c.start, c.end, P.duration); }); }
+    function midHtml() {
+      var n = midDrafts().length;
+      return n ? '<p class="pj-mid"><span>' + (n === 1 ? 'One draft stops' : n + ' drafts stop') + ' mid-sentence.</span><button type="button" class="ui-btn sm" data-finish-all>' + UI.icon('check') + 'Finish the sentence' + (n > 1 ? 's' : '') + '</button></p>' : '';
+    }
+    function finishAll(btn) {
+      var list = midDrafts();
+      UI.busy(btn, Promise.all(list.map(function (c) {
+        return RS.db.saveClip(c.id, RS.finishSentence(words(), c.start, c.end, P.duration)).then(function (nc) { Object.assign(c, nc); });
+      }))).then(function () { draw(); UI.toast('Done. Every draft now ends on a full sentence where it could.', 'ok'); }, function (e) { draw(); UI.toast(e.message, 'error'); });
+    }
+    /* The film strip above the player: the real video as film, every reel standing in front of its own moment. */
+    var filmSeq = 0;
+    function mountFilm() {
+      var el = view.querySelector('[data-film]'), tip = view.querySelector('[data-film-tip]');
+      if (!el || !RS.film) return;
+      if (!A || !A.thumbs.length) { el.hidden = true; return; }
+      el.hidden = false;
+      var shown = P.clips.slice().sort(function (a, b) { return a.start - b.start; }).slice(0, 7), my = ++filmSeq;
+      tip.textContent = !P.clips.length ? 'This is your video. The reels you find will stand in front of their moment.'
+        : 'Tap a reel to jump to its moment.' + (P.clips.length > 7 ? ' Showing the first 7 of ' + P.clips.length + '.' : '');
+      (shown.length ? RS.wallFrames(M, shown.map(function (c) { return c.start + Math.min(2, (c.end - c.start) / 2); })) : Promise.resolve([])).then(function (frames) {
+        if (dead || my !== filmSeq || !el.isConnected) return;
+        film = RS.film(el, { duration: P.duration, frames: A.thumbs.map(function (x) { return x.src; }), selected: sel,
+          reels: shown.map(function (c, i) {
+            var n = P.clips.indexOf(c);
+            return { id: c.id, start: c.start, end: c.end, color: COLORS[n % COLORS.length], label: '#' + (n + 1), frame: frames[i], style: c.style, words: RS.keptWords(RS.wordsIn(words(), c.start, c.end), c.style && c.style.cuts), at: c.start + Math.min(2, (c.end - c.start) / 2) };
+          }),
+          time: function () { return M && !M.el.paused ? M.el.currentTime : null; },
+          onpick: function (id) { select(id, false); var row = view.querySelector('.pj-clip.sel'); if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+      }).catch(function (e) { console.warn('film', e); el.hidden = true; });
     }
 
     /* ---------- the source player + timeline */
@@ -193,7 +235,7 @@
       var tm = view.querySelector('[data-time]'); if (tm) tm.textContent = RS.fmt(M.el.currentTime) + ' / ' + RS.fmt(D);
     }
     function select(id, play) {
-      sel = id;
+      sel = id; if (film) film.select(id);
       view.querySelectorAll('[data-clip]').forEach(function (el) { el.classList.toggle('sel', el.getAttribute('data-clip') === id); });
       var c = clipById(id);
       if (c && M) {
@@ -268,7 +310,7 @@
         if (!dead && !busy) {
           thumbImgs = A.thumbs.map(function (x) { var im = new Image(); im.onload = drawTl; im.src = x.src; return { t: x.t, im: im }; });
           var list = view.querySelector('.pj-clips'); if (list) list.innerHTML = P.clips.map(clipRow).join('');
-          drawTl();
+          drawTl(); mountFilm();
         }
         return a;
       }, function (e) { analyzing = null; throw e; });
@@ -669,6 +711,10 @@
     function exportAll(only) {
       var list = Array.isArray(only) ? only : P.clips.filter(function (c) { return c.status !== 'exported'; });
       if (!list.length) return;
+      if (list.length === 1) { exportList(list); return; }
+      RS.gate('Batch export', true, function () { exportList(list); });
+    }
+    function exportList(list) {
       var signal = { aborted: false };
       var m = UI.modal('<h2>Export ' + UI.plural(list.length, 'reel') + '</h2><p class="muted">Each reel plays through once while it records, so this takes about as long as the clips. Keep this tab open.</p>' +
         '<label class="ui-field"><span>Quality</span><select data-q><option value="1080">Full HD (1080p)</option><option value="720">Faster (720p)</option></select></label>' +
@@ -715,6 +761,7 @@
       if (t.closest('[data-add]')) { addClip(); return; }
       if (t.closest('[data-chapters]')) { chaptersModal(); return; }
       if (t.closest('[data-words]')) { wordsModal(); return; }
+      if (t.closest('[data-finish-all]')) { finishAll(t.closest('[data-finish-all]')); return; }
       if (t.closest('[data-review]')) { reviewDeck(); return; }
       if (t.closest('[data-captions]')) { captionsModal(); return; }
       if (t.closest('[data-export-all]')) { exportAll(); return; }
@@ -783,7 +830,7 @@
 })();
 (function () {
   var esc = UI.esc;
-  var TABS = [['look', 'Look', 'palette'], ['captions', 'Captions', 'cc'], ['text', 'Text', 'type'], ['stickers', 'Stickers', 'smile'], ['fx', 'FX', 'sparkle'],
+  var TABS = [['look', 'Look', 'palette'], ['words', 'Cut', 'scissors'], ['captions', 'Captions', 'cc'], ['text', 'Text', 'type'], ['stickers', 'Stickers', 'smile'], ['fx', 'FX', 'sparkle'],
     ['sound', 'Sound', 'music'], ['post', 'Post', 'share']];
   var SHAPE_COLOR = { arrow: '#FF3D8B', ring: '#FF3B3B', underline: '#FFE14D', sparkles: '#FFE14D', heart: '#FF3D8B', star: '#FFE14D' };
   var CAP_STYLES = [['clean', '🤍 Clean'], ['pop', '💥 Pop'], ['karaoke', '🎤 Karaoke'], ['boxed', '📦 Boxed'], ['minimal', '🫧 Minimal'], ['neon', '🌙 Neon'], ['comic', '🗯️ Comic']];
@@ -794,6 +841,7 @@
 
   UI.page('clip', { title: 'Edit reel' }, function (view, ctx) {
     var pid = ctx.args[0], cid = ctx.args[1];
+    var ctHint = [];
     var P, C, st, M, A, plan, player, tab = lastTab, dead = false, postSeed = 0, exporting = false, selId = null, boxes = [], wallFrames = null;
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:56px;margin-bottom:16px"></div><div class="ui-skel" style="height:520px"></div></div>';
     function words() { return P.transcript && P.transcript.words || []; }
@@ -1012,19 +1060,20 @@
         '<button class="ui-btn" data-board title="Storyboard: every line and what\'s on screen">' + UI.icon('list') + '<span class="ce-hide-sm">Storyboard</span></button>' +
         '<button class="ui-btn primary" data-export' + (M ? '' : ' disabled') + '>' + UI.icon('download') + 'Export</button></div>' +
         '<div class="ce-grid"><div class="ce-left">' +
-        (M ? '<div class="ce-phone"><canvas data-cv></canvas><span class="ce-hint" data-hint>Drag to reframe · tap text to edit</span></div>' +
+        (M ? '<div class="ce-phone"><canvas data-cv></canvas><span class="ce-hint" data-hint>Drag to reframe · tap text to edit</span><div class="sz" data-sz aria-hidden="true" hidden><i class="sz-t"></i><i class="sz-b"><b>name, caption, sound</b></i><i class="sz-r">♥<br>💬<br>➤</i></div></div>' +
+          '<div class="sz-row" data-sz-row></div>' +
           '<div class="ce-trans"><button class="ui-btn icon" data-pp aria-label="Play or pause">' + UI.icon('play') + '</button>' +
           '<input type="range" data-scrub min="0" max="1000" value="0" aria-label="Position"><span class="t" data-t>0:00 / 0:00</span></div>' +
           '<div class="ui-card ce-trim"><canvas data-trim></canvas><div class="row">' +
           '<span class="nudge">Start <button class="ui-btn sm icon" data-nudge="s,-0.25">‹</button><b data-sv>' + RS.fmt(C.start, true) + '</b><button class="ui-btn sm icon" data-nudge="s,0.25">›</button></span>' +
           '<span class="ui-badge lime" data-len></span>' +
-          '<span class="nudge">End <button class="ui-btn sm icon" data-nudge="e,-0.25">‹</button><b data-ev>' + RS.fmt(C.end, true) + '</b><button class="ui-btn sm icon" data-nudge="e,0.25">›</button></span></div></div>'
+          '<span class="nudge">End <button class="ui-btn sm icon" data-nudge="e,-0.25">‹</button><b data-ev>' + RS.fmt(C.end, true) + '</b><button class="ui-btn sm icon" data-nudge="e,0.25">›</button></span></div><div data-mid></div></div>'
           : '<div class="ui-card"><h3>📼 Video needed</h3><p class="muted">This clip\'s video isn\'t on this device. Open the project and choose the file again to preview and export.</p>' +
             '<a class="ui-btn primary" href="#project/' + esc(pid) + '" data-go="project/' + esc(pid) + '">Open the project</a></div>') +
         '</div><div><nav class="ui-tabs ce-tabs">' + TABS.map(function (t) {
           return '<button type="button" data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + UI.icon(t[2]) + t[1] + '</button>'; }).join('') + '</nav>' +
         '<div class="ce-panel" data-panel></div></div></div></div>';
-      drawPanel();
+      drawPanel(); drawMid(); drawSafe(true);
       if (M) mountPlayer();
     }
 
@@ -1067,6 +1116,26 @@
               RS.switchHtml('gradeWipe', 'Before / after slider', st.gradeWipe, 'A slider sweeps across in the first 2 seconds to show off the change.') + '</div>' : '') + '</div>' +
           '<div class="ce-sec">' + RS.switchHtml('punch', 'Punch-in zoom', st.punch, 'Zooms in a touch on the loudest moments.') + '</div>';
       },
+      /* Cut by words: the reel as text. A tapped word leaves the picture, the sound and the captions together. */
+      words: function () {
+        var all = words(), rows = RS.cues(all, C.start, C.end, 14), idx = new Map(), nCut = 0;
+        all.forEach(function (w, i) { idx.set(w, i); });
+        if (!rows.length) return '<div class="ce-callout"><p>Write the captions first, then edit the reel by tapping words out of the text.</p><button type="button" class="ui-btn sm primary" data-tab="captions">' + UI.icon('cc') + 'Go to Captions</button></div>';
+        var body = rows.map(function (r) {
+          var ids = r.words.map(function (w) { return idx.get(w); }), gone = r.words.every(function (w) { return RS.isCut(st.cuts, w); });
+          return '<p class="ct-line"><button type="button" class="ct-t" data-ct-line="' + ids[0] + ',' + ids[ids.length - 1] + '" aria-label="' + (gone ? 'Bring back' : 'Cut') + ' this whole line" title="' + (gone ? 'Bring back' : 'Cut') + ' this whole line">' +
+            UI.icon(gone ? 'refresh' : 'scissors') + '</button><span>' + r.words.map(function (w, k) {
+              var cut = RS.isCut(st.cuts, w); if (cut) nCut++;
+              return '<button type="button" class="ct-w' + (cut ? ' cut' : '') + (ctHint.indexOf(ids[k]) >= 0 && !cut ? ' hint' : '') + '" data-ct="' + ids[k] + '" data-s="' + w[0] + '" data-e="' + w[1] + '" aria-pressed="' + cut + '">' + esc(w[2]) + '</button>'; }).join(' ') + '</span></p>'; }).join('');
+        return '<div class="ce-sec"><div class="ct-head"><div><h3>Tap a word to cut it out</h3><p class="muted">The picture, the sound and the captions go together. Tap it again to bring it back.</p></div>' +
+          '<div class="ct-len"><b>' + plan.outDur.toFixed(1) + ' s</b><span>' + (nCut ? UI.plural(nCut, 'word') + ' cut' : 'nothing cut yet') + '</span></div></div>' +
+          '<div class="ct-bar"><button type="button" class="ui-btn sm lime" data-ct-um>' + UI.icon('wand') + 'Cut ums and repeats</button>' +
+          '<button type="button" class="ui-btn sm" data-ct-play' + (M ? '' : ' disabled') + '>' + UI.icon('play') + 'Play the cut</button>' +
+          (nCut ? '<button type="button" class="ui-btn sm ghost" data-ct-undo>' + UI.icon('refresh') + 'Bring everything back</button>' : '') + '</div>' +
+          '<div class="ct-text" data-ct-text>' + body + '</div></div>' +
+          '<div class="ce-sec">' + RS.switchHtml('seam', 'Hide the cuts with a small zoom', st.seam, 'Every other part sits a touch closer, like a second camera.') + '</div>' +
+          '<p class="ui-hint" style="margin:0">Long pauses have their own switch: <b>Cut the silences</b> in Sound. Captions written on this device often leave out quiet ums.</p>';
+      },
       captions: function () {
         var cues = RS.cues(words(), C.start, C.end, 8);
         return '<div class="ce-sec">' + RS.switchHtml('captions', 'Show captions', st.captions, 'Word-by-word, animated. Most people watch on mute!') + '</div>' +
@@ -1087,8 +1156,10 @@
             '<p class="ui-hint">Tap a word to drop an emoji, a title, a tool label or a prompt bar exactly when it\'s said. Or plan the whole clip in the <button type="button" class="ui-btn sm ghost" data-board>' + UI.icon('list') + 'Storyboard</button></p></div>' : '') +
           (cues.length ? '<div class="ce-sec"><h4>Edit the words</h4><div class="ce-cues" data-cues>' + cues.map(function (c, i) {
             return '<div class="ce-cue" data-cue="' + i + '" data-s="' + c.s + '" data-e="' + c.e + '"><button type="button" class="t" data-cue-seek>' + RS.fmt(c.s - C.start, true) + '</button>' +
-              '<input type="text" value="' + esc(c.text) + '" data-cue-text maxlength="200"><button type="button" class="ui-btn sm ghost icon" data-cue-del aria-label="Delete line">' + UI.icon('x') + '</button></div>'; }).join('') + '</div>' +
-            '<div class="ui-row" style="margin-top:10px"><button class="ui-btn sm" data-cue-add>' + UI.icon('plus') + 'Add a line at the playhead</button></div></div>' : '');
+              '<input type="text" value="' + esc(c.text) + '" data-cue-text maxlength="200" aria-label="Caption line"><span class="ce-cue-n"><button type="button" data-cue-shift="-0.1" aria-label="Show this line a tenth of a second earlier" title="0.1 s earlier">‹</button><button type="button" data-cue-shift="0.1" aria-label="Show this line a tenth of a second later" title="0.1 s later">›</button></span><button type="button" class="ui-btn sm ghost icon" data-cue-del aria-label="Delete line">' + UI.icon('x') + '</button></div>'; }).join('') + '</div>' +
+            '<div class="ui-row" style="margin-top:10px"><button class="ui-btn sm" data-cue-add>' + UI.icon('plus') + 'Add a line at the playhead</button></div>' +
+            '<div class="ce-shift"><span>Captions out of step? Move them all.</span><button type="button" class="ui-btn sm" data-shift-all="-0.1">‹ 0.1 s earlier</button><button type="button" class="ui-btn sm" data-shift-all="0.1">0.1 s later ›</button></div>' +
+            '<p class="ui-hint">The arrows on a line move only that line.</p></div>' : '');
       },
       text: function () {
         var L = selLayer();
@@ -1205,7 +1276,7 @@
         if (sc && !sc.matches(':active')) sc.value = Math.round(o / Math.max(0.01, D) * 1000);
         if (t) t.textContent = RS.fmt(o) + ' / ' + RS.fmt(D);
         if (pp) pp.innerHTML = UI.icon(playing ? 'pause' : 'play');
-        if (tab === 'captions') markCue();
+        if (tab === 'captions') markCue(); else if (tab === 'words') markWord();
         drawTrim();
       });
       player.opt = { boxes: boxes, selected: selId };
@@ -1334,6 +1405,15 @@
       view.querySelectorAll('[data-cue]').forEach(function (el) { el.classList.toggle('now', t >= +el.getAttribute('data-s') && t < +el.getAttribute('data-e')); });
     }
 
+    var wordNow = null;
+    function markWord() {
+      if (!M) return;
+      var t = M.el.currentTime, hit = null;
+      view.querySelectorAll('[data-ct]').forEach(function (el) { if (t >= +el.getAttribute('data-s') && t < +el.getAttribute('data-e')) hit = el; });
+      if (hit === wordNow) return;
+      if (wordNow) wordNow.classList.remove('now'); if (hit) hit.classList.add('now'); wordNow = hit;
+    }
+
     /* ---------- trim bar */
     function trimWin() { var len = C.end - C.start, pad = Math.max(4, len * 0.35); return [Math.max(0, C.start - pad), Math.min(P.duration, C.end + pad)]; }
     function drawTrim() {
@@ -1352,14 +1432,51 @@
       g.strokeStyle = '#1A1033'; g.lineWidth = 3 * dpr; g.strokeRect(X(C.start), 1.5 * dpr, X(C.end) - X(C.start), H - 3 * dpr);
       [C.start, C.end].forEach(function (t) { g.fillStyle = '#C6F432'; g.fillRect(X(t) - 6 * dpr, 0, 12 * dpr, H); g.strokeRect(X(t) - 6 * dpr, 1.5 * dpr, 12 * dpr, H - 3 * dpr); });
       if (M) { var px = X(M.el.currentTime); g.fillStyle = '#FF3D8B'; g.fillRect(px - 1.5 * dpr, 0, 3 * dpr, H); }
+      drawSafe();
       var len = view.querySelector('[data-len]'); if (len) len.textContent = (C.end - C.start).toFixed(1) + 's' + (plan && plan.outDur < C.end - C.start - 0.05 ? ' → ' + plan.outDur.toFixed(1) + 's' : '');
       var sv = view.querySelector('[data-sv]'), ev = view.querySelector('[data-ev]');
       if (sv) sv.textContent = RS.fmt(C.start, true); if (ev) ev.textContent = RS.fmt(C.end, true);
     }
+    /* Under the trim bar: this clip stops mid-sentence. Under the preview: what the apps' own buttons would cover. */
+    function drawMid() {
+      var el = view.querySelector('[data-mid]'); if (!el) return;
+      var f = RS.endsMidSentence(words(), C.start, C.end) ? RS.finishSentence(words(), C.start, C.end, P.duration) : null;
+      el.innerHTML = f ? '<p class="pj-mid"><span>Stops mid-sentence.</span><button type="button" class="ui-btn sm" data-finish>' + UI.icon('check') + 'Finish the sentence</button></p>' : '';
+    }
+    var szKey = '';
+    function drawSafe(force) {
+      var row = view.querySelector('[data-sz-row]'), box = view.querySelector('[data-sz]'); if (!row) return;
+      var on = !!UI.store.get('rs-safe', false), tall = st.aspect === '9:16', bad = RS.safeIssues(st), key = [on, tall, bad.map(function (b) { return b.txt; })].join('|');
+      if (key === szKey && !force) return; szKey = key;
+      box.hidden = !on || !tall; row.hidden = !tall;
+      row.innerHTML = '<button type="button" class="rs-chip' + (on ? ' on' : '') + '" data-safe aria-pressed="' + on + '">' + UI.icon('eye') + 'Show what the apps cover</button>' +
+        (bad.length ? '<span class="sz-warn">' + esc(bad.map(function (b) { return b.txt; }).join(', ')) + (bad.length > 1 || /s$|texts$/.test(bad[0].txt) ? ' sit' : ' sits') + ' under the apps\' buttons.</span><button type="button" class="ui-btn sm" data-safe-fix>Move it clear</button>' : on ? '<span class="small muted">All clear. The edges are approximate: each app moves its buttons now and then.</span>' : '');
+    }
+    /* Cut or bring back words (indexes into the project's transcript). cut: true, false or null (toggle by the first). */
+    function cutWords(ids, cut) {
+      var all = words(), on = {};
+      all.forEach(function (w, i) { if (w[1] > C.start && w[0] < C.end && RS.isCut(st.cuts, w)) on[i] = 1; });
+      if (cut == null) cut = !on[ids[0]];
+      ids.forEach(function (i) { if (cut) on[i] = 1; else delete on[i]; });
+      var inClip = all.filter(function (w) { return w[1] > C.start && w[0] < C.end; }).length;
+      if (cut && Object.keys(on).length >= inClip) { UI.toast('That would leave nothing. Keep at least one word.', 'error'); return; }
+      var box = view.querySelector('[data-ct-text]'), top = box ? box.scrollTop : 0;
+      set('cuts', RS.cutsFor(all, Object.keys(on).map(Number), C.start, C.end), true);
+      box = view.querySelector('[data-ct-text]'); if (box) box.scrollTop = top;
+      drawTrim();
+    }
+    function shiftCaptions(s, e, d) {
+      var r = RS.shiftWords(words(), s, e, d);
+      if (!r.d) { UI.toast('No room: the next line is right there.'); return; }
+      P.transcript = { source: (P.transcript && P.transcript.source) || 'manual', words: r.words };
+      var box = view.querySelector('[data-cues]'), top = box ? box.scrollTop : 0;
+      replan(); drawPanel(); box = view.querySelector('[data-cues]'); if (box) box.scrollTop = top;
+      if (player) player.draw(); saveWordsSoon();
+    }
     function setRange(s, e, keepPlay) {
       s = RS.clamp(+s.toFixed(2), 0, P.duration - 1); e = RS.clamp(+e.toFixed(2), s + 1, P.duration);
       if (e - s > 600) e = s + 600;
-      C.start = s; C.end = e; replan(); drawTrim();
+      C.start = s; C.end = e; replan(); drawTrim(); drawMid(); if (tab === 'words') drawPanel();
       if (!keepPlay && player) { player.pause(); }
       saveSoon();
     }
@@ -1417,7 +1534,7 @@
     /* ---------- storyboard: every line, what's on screen while it's said, ideas to add (RS.suggestBoard) */
     function boardModal() {
       if (player) player.pause();
-      var rows = RS.cues(words(), C.start, C.end, 12), ideas = [];
+      var rows = RS.cues(RS.keptWords(words(), st.cuts), C.start, C.end, 12), ideas = [];
       var tName = function (k) { return (RS.TRANS.filter(function (x) { return x[0] === k; })[0] || ['', k])[1]; };
       var gName = function (k) { return (RS.GRADES.filter(function (x) { return x[0] === k; })[0] || ['', k])[1]; };
       function onScreen(r, i) {
@@ -1557,7 +1674,14 @@
           '<div class="ui-row" style="justify-content:center"><button class="ui-btn" data-again>' + UI.icon('download') + 'Download again</button>' +
           (canShare ? '<button class="ui-btn lime" data-share-file>' + UI.icon('share') + 'Share</button>' : '') +
           '<button class="ui-btn" data-copy-post>' + UI.icon('copy') + 'Copy caption</button>' +
-          (next ? '<a class="ui-btn primary" href="#clip/' + esc(pid) + '/' + esc(next.id) + '" data-go="clip/' + esc(pid) + '/' + esc(next.id) + '" data-close>Next clip ' + UI.icon('arrow') + '</a>' : '') + '</div></div>';
+          (next ? '<a class="ui-btn primary" href="#clip/' + esc(pid) + '/' + esc(next.id) + '" data-go="clip/' + esc(pid) + '/' + esc(next.id) + '" data-close>Next clip ' + UI.icon('arrow') + '</a>' : '') + '</div>' +
+          '<div class="rcpt"><dl><div><dt>Your video</dt><dd>' + RS.size(M.size) + ', read on this device</dd></div><div><dt>Video uploaded</dt><dd>0 bytes</dd></div><div><dt>Credits used</dt><dd>none</dd></div></dl>' +
+          '<div class="ui-row"><button type="button" class="ui-btn sm" data-receipt>' + UI.icon('image') + 'Save the privacy receipt</button><a class="ui-btn sm lime" href="#plan" data-go="plan" data-close>' + UI.icon('calendar') + 'Plan when to post it</a></div></div></div>';
+        el.querySelector('[data-receipt]').onclick = function (ev) {
+          UI.busy(ev.currentTarget, RS.receipt({ rows: [['Source video', RS.size(M.size)], ['Read on', 'this device'], ['Finished reel', out.seconds + ' s, ' + RS.size(out.blob.size)], ['Credits used', '0'], ['Watermark', 'none'], ['Uploaded', 'nothing']] }).then(function (cv2) {
+            return new Promise(function (ok, no) { cv2.toBlob(function (bl) { bl ? ok(bl) : no(new Error('The picture couldn\'t be made.')); }, 'image/png'); });
+          }).then(function (bl) { RS.download(bl, 'privacy-receipt.png'); }));
+        };
         el.querySelector('[data-again]').onclick = function () { RS.download(out.blob, name); };
         el.querySelector('[data-copy-post]').onclick = function () { copy(post.caption + '\n\n' + post.hashtags); };
         var sh = el.querySelector('[data-share-file]');
@@ -1658,12 +1782,30 @@
       }
       if (t.closest('[data-templates]')) { templatesModal(); return; }
       if (t.closest('[data-share-tpl]')) { shareModal(); return; }
+      if ((b = t.closest('[data-ct]'))) { cutWords([+b.getAttribute('data-ct')], null); return; }
+      if ((b = t.closest('[data-ct-line]'))) {
+        var ln = b.getAttribute('data-ct-line').split(','), ids = []; for (var li = +ln[0]; li <= +ln[1]; li++) ids.push(li);
+        cutWords(ids, !ids.every(function (i) { return RS.isCut(st.cuts, words()[i]); })); return;
+      }
+      if (t.closest('[data-ct-undo]')) { set('cuts', [], true); drawTrim(); return; }
+      if (t.closest('[data-ct-um]')) {
+        var ums = RS.findFillers(words(), C.start, C.end).filter(function (i) { return !RS.isCut(st.cuts, words()[i]); });
+        if (!ums.length) { UI.toast('No ums or repeated words left in this reel.', 'ok'); return; }
+        RS.gate('One-tap cut for ums and repeats', false, function () { cutWords(ums, true); UI.toast('Cut ' + UI.plural(ums.length, 'word') + '. Tap any of them to bring it back.', 'ok'); });
+        return;
+      }
+      if (t.closest('[data-ct-play]')) { if (player) player.seekOut(0).then(function () { player.play(); }); return; }
+      if ((b = t.closest('[data-cue-shift]'))) { var cs = b.closest('[data-cue]'); shiftCaptions(+cs.getAttribute('data-s'), +cs.getAttribute('data-e'), +b.getAttribute('data-cue-shift')); return; }
+      if ((b = t.closest('[data-shift-all]'))) { shiftCaptions(C.start, C.end, +b.getAttribute('data-shift-all')); return; }
+      if (t.closest('[data-finish]')) { var fs = RS.finishSentence(words(), C.start, C.end, P.duration); if (fs) { setRange(fs.start, fs.end); if (player) RS.seek(M.el, Math.max(C.start, C.end - 3)).then(player.draw); } return; }
+      if (t.closest('[data-safe]')) { UI.store.set('rs-safe', !UI.store.get('rs-safe', false)); drawSafe(true); return; }
+      if (t.closest('[data-safe-fix]')) { RS.makeSafe(st); set('layers', st.layers, true); drawSafe(true); return; }
       if (t.closest('[data-cue-add]')) { cueAdd(); return; }
       if ((b = t.closest('[data-tx]'))) { transcribeClip(b); return; }
       if ((b = t.closest('[data-cue-seek]'))) { var row = b.closest('[data-cue]'); if (player) RS.seek(M.el, +row.getAttribute('data-s')).then(player.draw); return; }
       if ((b = t.closest('[data-cue-del]'))) { cueEdit(b.closest('[data-cue]'), ''); drawPanel(); return; }
       if (t.closest('[data-music-x]')) { delete RS.musicFiles[C.id]; player && player.setMusic(null); set('musicName', '', true); return; }
-      if (t.closest('[data-shuffle]')) { postSeed++; C.post = RS.postCopy(C, words(), RS.kit, postSeed); drawPanel(); saveSoon(); return; }
+      if (t.closest('[data-shuffle]')) { postSeed++; C.post = Object.assign({}, C.post, RS.postCopy(C, words(), RS.kit, postSeed)); drawPanel(); saveSoon(); return; }
       if (t.closest('[data-copy]')) { var pc = C.post && C.post.caption ? C.post : RS.postCopy(C, words(), RS.kit, postSeed); copy(pc.caption + '\n\n' + pc.hashtags); return; }
       if ((b = t.closest('[data-status]'))) {
         var sv = b.getAttribute('data-status');
@@ -1685,7 +1827,7 @@
       if (t.matches('[data-cue-text]')) { cueEdit(t.closest('[data-cue]'), t.value); return; }
       if (t.matches('[data-post]')) {
         var cur = C.post && C.post.caption ? C.post : RS.postCopy(C, words(), RS.kit, postSeed);
-        C.post = { caption: cur.caption, hashtags: cur.hashtags }; C.post[t.getAttribute('data-post')] = t.value; saveSoon(); return;
+        C.post = Object.assign({}, C.post, { caption: cur.caption, hashtags: cur.hashtags }); C.post[t.getAttribute('data-post')] = t.value; saveSoon(); return;
       }
       if (!k) return;
       if (t.type === 'range') {

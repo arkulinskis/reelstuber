@@ -13,12 +13,14 @@ import anvil.tables as tables
 
 from . import common as C
 from . import DemoData, Styles
+from . import Lifetime
 
 MAX_PROJECTS = 200
 MAX_CLIPS = 60
 STATUSES = ["draft", "ready", "exported"]
 SOURCES = ["auto", "manual", "chapter", "copy"]
 MINUTES_SAVED_PER_REEL = 12
+FREE_PLANNED = 3   # reels waiting in the posting plan without lifetime access (pages: Pages/Plan)
 
 BADGES = [
     ("first_cut", "✂️", "First cut", "Export your first reel"),
@@ -304,6 +306,9 @@ def clip_save(clip_id, fields):
     f, err = _clip_fields(fields, c["project"]["duration"] if c["project"] else 0)
     if err:
         return C.fail(err)
+    if (f.get("post") or {}).get("at") and not (c["post"] or {}).get("at") and not Lifetime.unlocked(me):
+        if len(_planned(me)) >= FREE_PLANNED:
+            return dict(C.fail(Lifetime.LOCKED_MESSAGE), lifetime="A posting plan for every reel")
     if any(k in f for k in ("start", "end", "style", "title")):
         f["edited"] = True
     f["updated"] = C.now()
@@ -311,6 +316,31 @@ def clip_save(clip_id, fields):
     if c["project"]:
         _touch(c["project"])
     return C.ok(clip=clip_dict(c))
+
+
+def _planned(user):
+    """Reels with a posting time that haven't been posted yet."""
+    return [c for c in app_tables.clips.search(owner=user) if (c["post"] or {}).get("at") and not (c["post"] or {}).get("done")]
+
+
+@anvil.server.callable(require_user=True)
+def plan_get():
+    """The posting plan: every reel that's ready or exported (or already has a time), across the person's projects."""
+    me = C.require_user()
+    out, transcripts = [], {}
+    for c in app_tables.clips.search(owner=me):
+        p, post = c["project"], c["post"] or {}
+        if p is None or ((c["status"] or "draft") == "draft" and not post.get("at")):
+            continue
+        pid = p.get_id()
+        if pid not in transcripts:
+            transcripts[pid] = (p["transcript"] or {}).get("words") or []
+        s, e = c["start"] or 0, c["end"] or 0
+        d = clip_dict(c)
+        out.append({"id": d["id"], "project_id": pid, "project": p["title"] or "Untitled", "sample": bool(p["sample"]), "thumb": p["thumb"] or "",
+                    "title": d["title"], "seconds": e - s, "score": d["score"], "status": d["status"], "style": d["style"], "post": post,
+                    "start": s, "words": [w for w in transcripts[pid] if w[1] > s and w[0] < e][:120]})
+    return C.ok(reels=out)
 
 
 @anvil.server.callable(require_user=True)
@@ -322,7 +352,7 @@ def clip_duplicate(clip_id):
     if len(_clips_of(p)) >= MAX_CLIPS:
         return C.fail("A project can hold %d clips. Delete a few first." % MAX_CLIPS)
     raw = {"title": (c["title"] or "Clip") + " (copy)", "start": c["start"], "end": c["end"], "score": c["score"], "label": c["label"],
-           "style": dict(c["style"] or {}), "post": dict(c["post"] or {}), "source": "copy", "idx": (c["idx"] or 0)}
+           "style": dict(c["style"] or {}), "post": {k: v for k, v in (c["post"] or {}).items() if k not in ("at", "done")}, "source": "copy", "idx": (c["idx"] or 0)}
     row, err = _add_clip(me, p, raw, (c["idx"] or 0))
     if err:
         return C.fail(err)
