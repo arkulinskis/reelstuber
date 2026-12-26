@@ -319,6 +319,42 @@ ok(call("project_delete", bp["id"]))
 bad(call("project_get", bp["id"]))
 assert not T.clips.search(owner=bob)
 
+# ---------------------------------------------------------------------------------- shows: one person's folders
+as_user(ana)
+sh = ok(call("show_create", "Zebra Talks"))["show"]
+bad(call("show_create", " "), "a show needs a name")
+ap = ok(call("project_create", META))["project"]
+assert ap.get("show") is None, "a new project sits in no show"
+cl = ok(call("clips_add", ap["id"], [{"title": "One", "start": 1, "end": 20}]))["added"][0]
+ok(call("export_logged", cl, {"seconds": 19, "format": "mp4"}))
+r = ok(call("show_save", sh["id"], {"name": "Zebra", "words": [{"f": "real stuber", "r": "Reelstuber"}, {"f": ""}, "junk", None], "kit": {"hl": "#FF0000", "email": "x"}}))["show"]
+assert r["name"] == "Zebra" and r["words"] == [{"f": "real stuber", "r": "Reelstuber"}] and "email" not in r["kit"], r
+assert ok(call("project_show", ap["id"], sh["id"]))["show"]["id"] == sh["id"]
+g = ok(call("show_get", sh["id"]))
+assert [p["id"] for p in g["projects"]] == [ap["id"]] and len(g["exports"]) == 1, "its project and the reel made before the move"
+assert call("project_get", ap["id"])["project"]["show"]["id"] == sh["id"]
+bp = None
+as_user(bob)   # somebody else with the right ids
+bp = ok(call("project_create", META))["project"]
+hers = json.dumps(call("show_get", sh["id"]))
+assert "Zebra" not in hers and hers == json.dumps(call("show_get", "[1,999999]")), "the same answer as for an id that never existed"
+bad(call("show_save", sh["id"], {"name": "Mine now"}))
+bad(call("project_show", ap["id"], None))
+bad(call("project_show", bp["id"], sh["id"]), "no own project into a stranger's show")
+ok(call("show_delete", sh["id"]))   # nothing happens
+assert "Zebra" not in json.dumps([call("shows_list"), call("studio_home"), call("templates_list")])
+as_user(None)
+for fn, args in [("shows_list", ()), ("show_get", (sh["id"],)), ("show_create", ("x y",)), ("show_save", (sh["id"], {})), ("show_delete", (sh["id"],)), ("project_show", (ap["id"], sh["id"]))]:
+    assert denied(fn, *args), fn
+as_user(ana)
+assert ok(call("show_get", sh["id"]))["show"]["name"] == "Zebra"
+ok(call("show_delete", sh["id"]))
+assert call("project_get", ap["id"])["project"].get("show") is None and len(T.exports.search(owner=ana, clip=T.clips.get_by_id(cl))) == 1, "the project and its export stay"
+bad(call("show_get", sh["id"]))
+ok(call("project_delete", ap["id"]))
+as_user(bob)
+ok(call("project_delete", bp["id"]))
+
 # ---------------------------------------------------------------------------------- demo remove / reload
 as_user(admin)
 ok(call("demo_remove"))

@@ -19,8 +19,8 @@
     function draw() {
       var list = RS.names.of(P), has = o.words().length;
       el.innerHTML = '<h4>' + UI.icon('search') + ' Fix names once</h4><p class="small muted">' + (P.show ? 'The names of <b>' + esc(P.show.name) + '</b>. Every video in this show uses them.' : 'Used for every caption written in this browser. A project in a show uses the show\'s own list.') + '</p>' +
-        '<div class="pf-row"><label class="ui-field"><span>It hears</span><input data-nm-f maxlength="120" placeholder="reel stuber, real stuber" autocomplete="off"></label>' +
-        '<label class="ui-field"><span>Write</span><input data-nm-r maxlength="80" placeholder="Reelstuber" autocomplete="off"></label></div>' +
+        '<div class="pf-row"><label class="ui-field"><span>It hears</span><input type="text" data-nm-f maxlength="120" placeholder="reel stuber, real stuber" autocomplete="off"></label>' +
+        '<label class="ui-field"><span>Write</span><input type="text" data-nm-r maxlength="80" placeholder="Reelstuber" autocomplete="off"></label></div>' +
         '<div class="pf-go"><span class="small muted" data-nm-n aria-live="polite">Whole words only. Separate several spellings with commas.</span><span class="ui-spacer"></span>' + btn('data-nm-add disabled', 'check', has ? 'Keep and fix' : 'Keep', 'primary') + '</div>' +
         (list.length ? '<div class="pf-chips">' + list.map(function (x, i) { return '<span class="pf-chip"><span>' + esc(x.f) + ' → <b>' + esc(x.r) + '</b></span><button type="button" data-nm-del="' + i + '" aria-label="Forget ' + esc(x.r) + '">' + UI.icon('x') + '</button></span>'; }).join('') + '</div>' : '') +
         '<div class="ui-row">' + (list.length && has ? btn('data-nm-all', 'refresh', 'Fix the captions already written') : '') + (P.show && list.length ? btn('data-nm-show', '', 'In every video of this show', 'ghost') : '') + '</div>' +
@@ -78,7 +78,7 @@
     RS.db.shows().then(function (list) {
       var cur = P.show ? P.show.id : '', m = UI.modal('<h2>Which show is this for?</h2><p class="muted">A show keeps its own look, names list and exports together. Only you can see it.</p><div class="sh-pick" role="group" aria-label="Shows">' +
         [{ id: '', name: 'No show' }].concat(list).map(function (s) { return '<button type="button" class="rs-chip' + (s.id === cur ? ' on' : '') + '" aria-pressed="' + (s.id === cur) + '" data-sh="' + esc(s.id) + '">' + esc(s.name) + '</button>'; }).join('') + '</div>' +
-        '<form class="sh-new" data-sh-form><label class="ui-field"><span>Or a new show</span><input name="name" maxlength="60" placeholder="Kitchen Talks" autocomplete="off"></label><button class="ui-btn">' + UI.icon('plus') + 'Make it</button></form>');
+        '<form class="sh-new" data-sh-form><label class="ui-field"><span>Or a new show</span><input type="text" name="name" maxlength="60" placeholder="Kitchen Talks" autocomplete="off"></label><button class="ui-btn">' + UI.icon('plus') + 'Make it</button></form>');
       function put(id, b) { UI.busy(b, RS.db.projectShow(P.id, id || null)).then(function (s) { P.show = s; m.close(); RS.useKit(P); done(); UI.toast(s ? 'In ' + s.name + ' now. New clips get its look.' : 'Not in a show any more.', 'ok'); }); }
       m.el.addEventListener('click', function (e) { var b = e.target.closest('[data-sh]'); if (b) put(b.getAttribute('data-sh'), b); });
       m.el.querySelector('form').addEventListener('submit', function (e) {
@@ -116,7 +116,7 @@
     var line = P.show ? P.show.name : P.title, sub = [P.show ? P.title : '', RS.kit.handle ? (RS.kit.handle.charAt(0) === '@' ? '' : '@') + RS.kit.handle : ''].filter(Boolean).join(' · ');
     var m = UI.modal('<h2>Episode kit</h2><p class="muted">Taken from what is said in this episode. Change anything you like; it is saved with the project.</p>' + (part ? '<p class="nt-warn">Only part of this video has captions, so the kit only knows that part.</p>' : '') +
       '<div class="kt"><section><h3>Quote</h3><div class="kt-q"><canvas data-kt-cv aria-label="The quote as a picture"></canvas><div><label class="ui-field"><span>Text on the picture</span><textarea data-kt="quote" rows="4" maxlength="400">' + esc(K.quote) + '</textarea></label><p class="small" data-kt-true role="status"></p>' + btn('data-kt-png', 'image', 'Save the picture') + '</div></div></section>' +
-      '<section><h3>Titles</h3>' + [0, 1, 2].map(function (i) { return '<div class="kt-t"><input data-kt-title="' + i + '" maxlength="160" aria-label="Title ' + (i + 1) + '" value="' + esc(K.titles[i] || '') + '">' + btn('data-kt-copy="' + i + '" aria-label="Copy title ' + (i + 1) + '"', 'copy', '') + '</div>'; }).join('') + '</section>' +
+      '<section><h3>Titles</h3>' + [0, 1, 2].map(function (i) { return '<div class="kt-t"><input type="text" data-kt-title="' + i + '" maxlength="160" aria-label="Title ' + (i + 1) + '" value="' + esc(K.titles[i] || '') + '">' + btn('data-kt-copy="' + i + '" aria-label="Copy title ' + (i + 1) + '"', 'copy', '') + '</div>'; }).join('') + '</section>' +
       '<section><h3>Show notes</h3><textarea data-kt="notes" rows="12" maxlength="8000" aria-label="Show notes">' + esc(K.notes) + '</textarea><div class="ui-row">' + btn('data-kt-notes', 'copy', 'Copy') + btn('data-kt-txt', 'download', 'Save as text') + btn('data-kt-again', 'refresh', 'Start over from the captions', 'ghost') + '</div></section>' +
       '<section><h3>Reels <span class="muted" data-kt-n></span></h3><div class="kt-r" data-kt-r></div></section></div>' +
       '<div class="ui-row end">' + (o.M && RS.canExport() ? btn('data-kt-reels', 'download', 'Export the reels') + btn('data-kt-zip', 'download', 'Everything as one .zip', 'primary') : '') + '</div>', { wide: true, onclose: function () { save.flush(); } }), el = m.el, cv = el.querySelector('[data-kt-cv]');
@@ -273,7 +273,7 @@
         '<div class="tr-lines" data-tr-lines></div><div class="ui-row end">' + btn('data-tr-del', 'trash', 'Remove ' + esc(name), 'danger') + '<span class="ui-spacer"></span><button type="button" class="ui-btn primary" data-close>Done</button></div>', { wide: true, onclose: function () { stop.aborted = true; if (dirty) x.saveWords(); x.set('capLang', x.st().capLang, true); } }), el = m.el;
       function rows() { return whole ? all : mine(all); }
       function draw() {
-        el.querySelector('[data-tr-lines]').innerHTML = rows().map(function (l, i) { return '<div class="tr-line" data-i="' + i + '"><p><small>' + (i + 1) + '</small> ' + esc(l[2]) + '</p><input value="' + esc(l[3]) + '" maxlength="300" aria-label="Line ' + (i + 1) + ' in ' + esc(name) + '"' + (rtl ? ' dir="rtl"' : '') + ' lang="' + lang + '"><label class="tr-ok"><input type="checkbox"' + (l[4] ? ' checked' : '') + (l[3] ? '' : ' disabled') + '> Checked</label></div>'; }).join('') || '<p class="muted">No captions in this clip.</p>';
+        el.querySelector('[data-tr-lines]').innerHTML = rows().map(function (l, i) { return '<div class="tr-line" data-i="' + i + '"><p><small>' + (i + 1) + '</small> ' + esc(l[2]) + '</p><input type="text" value="' + esc(l[3]) + '" maxlength="300" aria-label="Line ' + (i + 1) + ' in ' + esc(name) + '"' + (rtl ? ' dir="rtl"' : '') + ' lang="' + lang + '"><label class="tr-ok"><input type="checkbox"' + (l[4] ? ' checked' : '') + (l[3] ? '' : ' disabled') + '> Checked</label></div>'; }).join('') || '<p class="muted">No captions in this clip.</p>';
       }
       function changed() { dirty = true; x.replan(); if (x.player()) x.player().draw(); }
       RS.tr.canAuto(from, lang).then(function (a) {

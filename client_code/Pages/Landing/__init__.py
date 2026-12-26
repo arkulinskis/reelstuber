@@ -12,7 +12,7 @@ YT_HOWTO = "186daL9Krts"
 
 class Landing(LandingTemplate):
     """#landing (Persuade; also "About" for members): the pitch, the sample episode as a strip of film with the reels cut
-    from it (RS.filmDemo), how it works, a line to edit by its words (RS.wordDemo), the plan, features, questions, videos. Static copy lives in the template."""
+    from it (RS.filmDemo), how it works, a drawn example of speaker follow (RS.follow.demo), a line to edit by its words (RS.wordDemo), the plan, features, questions, videos. Static copy lives in the template."""
 
     def __init__(self, args=(), **properties):
         super().__init__(**properties)
@@ -27,12 +27,13 @@ class Landing(LandingTemplate):
         if self._drawn:
             return
         self._drawn = True
+        rs.RS.follow.demo(self.dom_nodes["follow"])
         rs.RS.wordDemo(self.dom_nodes["words"])
         rs.RS.filmDemo(self.dom_nodes["film"])
         if lifetime.gate_on():
             self.dom_nodes["price_text"].textContent = (
                 "Making and exporting reels is free, with no watermark. One payment of $%s, once, adds batch export, "
-                "one-tap removal of ums and repeats, and a posting plan for every reel." % lifetime.status().get("price"))
+                "one-tap removal of ums and repeats, a posting plan for every reel, the episode kit as one .zip and more than two shows." % lifetime.status().get("price"))
 
     @handle("sample_button", "click")
     def sample_button_click(self, **event_args):

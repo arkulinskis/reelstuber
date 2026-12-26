@@ -335,7 +335,7 @@
   RS.keywords = function (words, n) {
     var cnt = {};
     (words || []).forEach(function (w) {
-      var t = String(w[2]).toLowerCase().replace(/[^a-z0-9']/g, '').replace(/'s$/, '');
+      var t = String(w[2]).normalize('NFC').toLowerCase().replace(/[’ʼ]/g, '\'').replace(/[^\p{L}\p{N}\p{M}']/gu, '').replace(/'s$/, '');
       if (t.length < 4 || STOP.indexOf(t) >= 0) return;
       cnt[t] = (cnt[t] || 0) + 1 + t.length / 10;
     });

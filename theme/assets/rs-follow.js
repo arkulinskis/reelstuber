@@ -292,4 +292,15 @@
     scan.key = key; st.cam = F.path(scan, st.shots, st, m);
   };
   F.cutsIn = function (st, s, e) { return (st.cam || []).filter(function (p) { return p[3] && p[0] > s && p[0] < e; }).length; };
+
+  /* The landing page's little example, drawn: two people, a phone-shaped picture that goes to whoever talks. Tap one to choose. */
+  F.demo = function (el) {
+    var face = function (who, cls) { return '<button type="button" class="fd-p ' + cls + '" aria-label="' + who + '"><i class="fd-eye"></i><i class="fd-eye"></i><i class="fd-mouth"></i></button>'; };
+    el.innerHTML = '<div class="fd" role="group" aria-label="Who is in the picture">' + face('The person on the left', 'l') + face('The person on the right', 'r') + '<div class="fd-crop" aria-hidden="true"></div></div>';
+    var box = el.firstChild, p = box.querySelectorAll('.fd-p'), now = 0, wait = 0, still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function show(i) { now = i; box.classList.toggle('right', i === 1); p.forEach(function (b, k) { b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', k === i); }); }
+    p.forEach(function (b, k) { b.onclick = function () { wait = 3; show(k); }; });
+    show(0);
+    var t = setInterval(function () { if (!el.isConnected) { clearInterval(t); return; } if (still || document.hidden) return; if (wait > 0) wait--; else show(1 - now); }, 2600);
+  };
 })();

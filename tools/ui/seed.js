@@ -28,7 +28,12 @@
     await until(() => $('[data-clip]'), 'reels found', 90000);
     const p = await RS.db.project(pid), day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) + 'T18:00';
     for (let i = 0; i < Math.min(5, p.clips.length); i++) await RS.db.saveClip(p.clips[i].id, i < 3 ? { status: 'ready', post: { at: day(i), caption: 'Snack time', hashtags: '#snacks' } } : { status: 'ready' });
-    window.SEED = { home: '#home', project: '#project/' + encodeURIComponent(pid), clip: '#clip/' + encodeURIComponent(pid) + '/' + encodeURIComponent(p.clips[0].id) };
+    // a show with its own look and a names list, the sample project in it, one reel exported
+    const sh = await RS.db.showCreate('Snack Talks');
+    await RS.db.showSave(sh.id, { words: [{ f: 'reel stuber', r: 'Reelstuber' }, { f: 'zoe', r: 'Zoé' }] });
+    await RS.db.projectShow(pid, sh.id);
+    await RS.db.logExport(p.clips[p.clips.length - 1].id, { seconds: 21.4, format: 'mp4' });
+    window.SEED = { show: '#show/' + encodeURIComponent(sh.id), brand: '#brand/' + encodeURIComponent(sh.id), home: '#home', project: '#project/' + encodeURIComponent(pid), clip: '#clip/' + encodeURIComponent(pid) + '/' + encodeURIComponent(p.clips[0].id) };
     return window.SEED;
   } catch (e) {
     return { error: String(e && e.message || e) };

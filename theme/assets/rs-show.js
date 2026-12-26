@@ -311,13 +311,16 @@
     var a = parts(text).join(' ').replace(/…/g, ''); if (!a) return false;
     return (' ' + (words || []).map(function (w) { return norm(w[2]); }).filter(Boolean).join(' ') + ' ').indexOf(' ' + a + ' ') >= 0;
   };
+  function lowOf(x) { return x.words.map(function (w) { return norm(w[2]); }).join(' '); }
   RS.kitFor = function (P, A) {
     var ws = P.transcript && P.transcript.words || [], D = P.duration, all = RS.sentencesOf(ws, -1, D + 5);
+    // a line the speaker takes back in the next sentence, or only imagines, is no quote and no title
+    var sound = all.filter(function (x, i) { var nx = all[i + 1]; return !NOT_MEANT.test(lowOf(x)) && !(nx && TAKEN_BACK.test(lowOf(nx))); }); if (!sound.length) sound = all;
     function pts(x) {
       var n = x.words.length, low = x.words.map(function (w) { return norm(w[2]); });
       return (/[?？؟]/.test(x.text) ? 2 : 0) + (/[!！]/.test(x.text) ? 2 : 0) + (/\d/.test(x.text) ? 1.5 : 0) + low.filter(function (w) { return STRONG.test(w); }).length * 1.5 - (LEAN.test(low[0]) ? 3 : 0) - Math.abs(n - 10) * 0.12;
     }
-    var ranked = all.map(function (x) { return { x: x, p: pts(x) }; }).sort(function (a, b) { return b.p - a.p; }).map(function (r) { return r.x; });
+    var ranked = sound.map(function (x) { return { x: x, p: pts(x) }; }).sort(function (a, b) { return b.p - a.p; }).map(function (r) { return r.x; });
     var quote = ranked.filter(function (x) { return x.words.length >= 6 && x.words.length <= 24 && !/[?？؟]/.test(x.text); })[0] || ranked.filter(function (x) { return x.words.length >= 4 && x.words.length <= 30; })[0] || ranked[0];
     var titles = ranked.filter(function (x) { return x.words.length >= 3 && x.words.length <= 12; }).slice(0, 3).map(function (x) { return x.text.replace(/[.。]+$/, ''); });
     var order = { ready: 0, exported: 1, draft: 2 }, reels = P.clips.slice().sort(function (a, b) { return (order[a.status] - order[b.status]) || ((b.score || 0) - (a.score || 0)); }).slice(0, 5).sort(function (a, b) { return a.start - b.start; });
