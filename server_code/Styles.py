@@ -60,7 +60,13 @@ SPEC = {
     "pipPos": ("enum", ["tl", "tr", "bl", "br"]), "pipSize": ("num", 0.25, 0.6), "pipName": ("str", 80), "wall": ("bool",),
     # cuts = parts of the source taken out of the reel by their words; seam = a small zoom hides those cuts
     "cuts": ("cuts",), "seam": ("bool",),
+    # the camera that follows the speaker (rs-follow.js): cam = where it points, shots = who it shows when, fid = which look
+    "follow": ("bool",), "cam": ("rows", 1000, 4), "shots": ("rows", 400, 5), "fid": ("str", 24),
+    # hookCut = a sentence from later in the clip that is played first; capLang = captions in this language
+    "hookCut": ("span",), "capLang": ("str", 12),
 }
+# What belongs to one clip and never goes into a shared template or a brand kit.
+PERSONAL = ("hook", "part", "musicName", "pipName", "layers", "cuts", "follow", "cam", "shots", "fid", "hookCut", "capLang")
 KIT_EXTRA = {"hashtags": ("str", 200)}
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -95,6 +101,24 @@ def clean(style, extra=None):
             out[k] = clean_layers(v)
         elif kind == "cuts":
             out[k] = clean_cuts(v)
+        elif kind == "span":
+            out[k] = (clean_cuts([v]) or [None])[0]
+        elif kind == "rows":
+            out[k] = clean_rows(v, rule[1], rule[2])
+    return out
+
+
+def clean_rows(rows, most, width):
+    """[[time, number, ...], ...]: plain numbers only, every row the same width, times going up."""
+    out = []
+    for r in (rows if isinstance(rows, list) else [])[:most]:
+        if not isinstance(r, (list, tuple)) or len(r) != width:
+            continue
+        if any(isinstance(x, bool) or not isinstance(x, (int, float)) or x != x or abs(x) > 86400 for x in r):
+            continue
+        if out and r[0] < out[-1][0]:
+            continue
+        out.append([round(float(x), 4) for x in r])
     return out
 
 
@@ -134,7 +158,21 @@ def clean_layers(layers):
 
 
 def clean_kit(kit):
-    return clean(kit, KIT_EXTRA)
+    out = clean(kit, KIT_EXTRA)
+    for k in PERSONAL:
+        out.pop(k, None)
+    return out
+
+
+def clean_episode(kit):
+    """The episode kit as the person left it: texts and which reels are in it."""
+    if not isinstance(kit, dict):
+        return {}
+    def lines(key, most, size):
+        v = kit.get(key)
+        return [C.text(x, size) for x in (v if isinstance(v, list) else [])[:most] if C.text(x, size)]
+    return {"quote": C.text(kit.get("quote"), 400), "notes": C.text(kit.get("notes"), 8000, multiline=True),
+            "titles": lines("titles", 3, 160), "reels": lines("reels", 5, 60)}
 
 
 def clean_post(post):
@@ -173,5 +211,27 @@ def clean_transcript(tr):
         return None
     if not isinstance(tr, dict):
         return None
-    return {"source": C.text(tr.get("source"), 20) or "manual", "lang": C.text(tr.get("lang"), 12),
-            "words": clean_words(tr.get("words"))}
+    out = {"source": C.text(tr.get("source"), 20) or "manual", "lang": C.text(tr.get("lang"), 12),
+           "words": clean_words(tr.get("words"))}
+    if isinstance(tr.get("tr"), dict):
+        langs = {}
+        for k, v in list(tr["tr"].items())[:4]:
+            k = C.text(k, 12)
+            if k and isinstance(v, dict):
+                langs[k] = {"lines": clean_lines(v.get("lines"))}
+        if langs:
+            out["tr"] = langs
+    return out
+
+
+def clean_lines(lines, limit=3000):
+    """Translated captions: [[start, end, what was said, translation, checked 0/1], ...]"""
+    out = []
+    for x in (lines if isinstance(lines, list) else [])[:limit]:
+        if not isinstance(x, (list, tuple)) or len(x) != 5:
+            continue
+        s, e = x[0], x[1]
+        if isinstance(s, bool) or isinstance(e, bool) or not isinstance(s, (int, float)) or not isinstance(e, (int, float)) or not 0 <= s <= e <= 86400:
+            continue
+        out.append([round(float(s), 3), round(float(e), 3), C.text(x[2], 400), C.text(x[3], 300), 1 if x[4] and C.text(x[3], 300) else 0])
+    return out

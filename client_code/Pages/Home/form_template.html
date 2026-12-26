@@ -31,11 +31,12 @@
         <input type="file" accept="video/*,.mkv,.mov" anvil:dom-node="file" hidden>
       </label>
       <div class="st-under">
-        <span class="rs-lock"><i class="ic ic-lock"></i>Your video never leaves this device. We only save your edits.</span>
+        <button type="button" class="rs-lock nt-pill" data-net><i class="ic ic-lock"></i>Your video never leaves this device. See what does.</button>
         <span class="ui-badge warn" anvil:name="no_export">This browser can&#39;t export video. Use Chrome, Edge or Safari on a computer.</span>
       </div>
 
       <div class="st-sec"><h2>Your projects</h2><anvil-component type="Label" name="projects_count" prop:role='["fine-print"]'></anvil-component></div>
+      <div class="sh-row" anvil:name="shows_row"><span class="bk-lab">Shows</span><anvil-component type="RepeatingPanel" name="shows_panel" prop:item_template="Reelstuber.Items.ShowChip" prop:role='["rs-chips"]'></anvil-component></div>
       <anvil-component type="RepeatingPanel" name="projects_panel" prop:item_template="Reelstuber.Items.ProjectCard" prop:role='["st-grid"]'></anvil-component>
       <div class="st-empty" anvil:name="no_projects">
         <p class="st-empty-t">Nothing here yet. An example: our sample episode with five reels cut from it by hand.</p>

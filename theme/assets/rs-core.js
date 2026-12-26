@@ -6,6 +6,7 @@
   /* ------------------------------------------------------------------ icons used across the app */
   Object.assign(UI.ICONS, {
     film: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/>',
     play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
     pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/>',
@@ -77,7 +78,9 @@
     speed: 1, cutSilence: false, silence: 0.5, vol: 1, musicName: '', musicVol: 0.25, duck: true, quality: '1080',
     transIn: 'fade', transOut: 'fade', transCut: 'none', transLen: 0.4, transScenes: false, layers: [],
     grade: 'none', gradeAmt: 0.75, gradeWipe: false, pipPos: 'tl', pipSize: 0.38, pipName: '', wall: false,
-    cuts: [], seam: true  // cuts: parts taken out by their words (rs-words.js); seam: a small zoom hides those cuts
+    cuts: [], seam: true,  // cuts: parts taken out by their words (rs-words.js); seam: a small zoom hides those cuts
+    follow: false, cam: null, shots: null, fid: '',  // the camera that follows the speaker (rs-follow.js)
+    hookCut: null, capLang: ''  // a sentence from later in the clip played first; captions in another language (rs-show.js)
   };
   RS.FONTS = ['Anton', 'Bangers', 'Luckiest Guy', 'Bungee', 'Titan One', 'Lilita One', 'Rubik Mono One', 'Permanent Marker', 'Pacifico', 'Bricolage Grotesque', 'DM Sans', 'Playfair Display'];
   /* Colour grades (style.grade), drawn with blend modes in RS.grade (_c_engine.html). Keep in step with GRADES in Styles.py. */
@@ -150,6 +153,8 @@
     if (st.transOut === undefined && st.fadeOut === false) out.transOut = 'none';
     delete out.fadeIn; delete out.fadeOut;
     out.cuts = (Array.isArray(st.cuts) ? st.cuts : []).map(function (c) { return [c[0], c[1]]; });
+    ['cam', 'shots'].forEach(function (k) { out[k] = Array.isArray(st[k]) && st[k].length ? st[k].map(function (r) { return r.slice(); }) : null; });
+    out.hookCut = Array.isArray(st.hookCut) && st.hookCut.length === 2 ? st.hookCut.slice() : null;
     out.layers = (Array.isArray(st.layers) ? st.layers : []).map(function (L) { return Object.assign({}, L); });
     return out;
   };
@@ -161,10 +166,27 @@
     return out;
   };
 
+  /* Covers: a still of the video for the project cards. A still is a piece of the video, so it stays in this browser. */
+  RS.covers = {
+    all: function () { return UI.store.get('rs-covers', {}) || {}; },
+    set: function (id, src) {
+      var d = RS.covers.all(); delete d[id]; if (src) d[id] = src;
+      var k = Object.keys(d); while (k.length > 60) delete d[k.shift()];
+      try { UI.store.set('rs-covers', d); } catch (e) { console.warn('cover', e); }
+    },
+    on: function (p) { if (p && !p.thumb) p.thumb = RS.covers.all()[p.project_id || p.id] || ''; return p; }
+  };
+  /* The look new clips start from: the show's own, or the account's brand kit. */
+  RS.useKit = function (P) {
+    if (P && P.show) { RS.kit = P.show.kit || {}; return Promise.resolve(RS.kit); }
+    return RS.db.brand().then(function (b) { return (RS.kit = b.kit || {}); }).catch(function (e) { console.warn('brand kit', e); return RS.kit; });
+  };
+
   /* ------------------------------------------------------------------ data layer
      Same shapes as server_code/Studio.py + Brand.py. Signed in: the server. Guest: this browser (localStorage). */
   var LKEY = 'local.v1';
-  function L() { return UI.store.get(LKEY, null) || { projects: [], exports: [], brand: {} }; }
+  function L() { var d = UI.store.get(LKEY, null) || { projects: [], exports: [], brand: {} }; d.shows = d.shows || []; return d; }
+  function lshow(d, id) { return id ? d.shows.filter(function (s) { return s.id === id; })[0] || null : null; }
   function Lsave(d) {
     try { localStorage.setItem(UI.config.key + '.' + LKEY, JSON.stringify(d)); }
     catch (e) { throw Object.assign(new Error('This browser\'s storage is full. Delete an old project, or sign up to keep projects in your account.'), { uiApi: true }); }
@@ -182,6 +204,7 @@
     var cl = p.clips || [];
     var s = Object.assign({}, p);
     delete s.clips; delete s.transcript;
+    var sh = lshow(L(), p.show); s.show = sh ? { id: sh.id, name: sh.name } : null;
     s.clip_count = cl.length;
     s.ready_count = cl.filter(function (c) { return c.status === 'ready'; }).length;
     s.exported_count = cl.filter(function (c) { return c.status === 'exported'; }).length;
@@ -189,7 +212,7 @@
     return s;
   }
   function sortClips(p) { (p.clips || []).sort(function (a, b) { return (a.idx - b.idx) || (a.start - b.start); }); return p; }
-  function full(p) { var s = summary(p); s.transcript = p.transcript || null; s.settings = p.settings || {}; s.clips = sortClips(p).clips.slice(); return JSON.parse(JSON.stringify(s)); }
+  function full(p) { var s = summary(p); s.transcript = p.transcript || null; s.settings = p.settings || {}; s.clips = sortClips(p).clips.slice(); s.show = lshow(L(), p.show); return JSON.parse(JSON.stringify(s)); }
   function fail(msg) { return Promise.reject(Object.assign(new Error(msg), { uiApi: true, expected: true })); }
   var BADGES = [['first_cut', '✂️', 'First cut', 'Export your first reel'], ['hat_trick', '🎩', 'Hat trick', 'Export 3 reels'],
     ['ten_club', '🔟', 'Ten-reel club', 'Export 10 reels'], ['caption_crew', '💬', 'Caption crew', 'Export 5 reels with captions'],
@@ -226,18 +249,21 @@
 
   RS.db = {
     home: function () {
-      if (UI.me) return UI.api('studio_home');
+      if (UI.me) return UI.api('studio_home').then(function (r) { r.projects.forEach(RS.covers.on); return r; });
       var d = L(), s = localStats(d);
       return Promise.resolve({ projects: d.projects.slice().sort(function (a, b) { return a.updated < b.updated ? 1 : -1; }).map(summary),
-        stats: s, badges: RS.badgesFor(s), brand: d.brand || {} });
+        stats: s, badges: RS.badgesFor(s), brand: d.brand || {}, shows: d.shows.map(function (x) { return { id: x.id, name: x.name, projects: d.projects.filter(function (p) { return p.show === x.id; }).length }; }) });
     },
     project: function (id) {
-      if (UI.me && !/^l/.test(id)) return UI.api('project_get', id).then(function (r) { return r.project; });
+      if (UI.me && !/^l/.test(id)) return UI.api('project_get', id).then(function (r) { return RS.covers.on(r.project); });
       var p = lproj(L(), id);
       return p ? Promise.resolve(full(p)) : fail(UI.me ? 'That project was made before you signed in. Find it on the Studio page.' : 'That project isn\'t in this browser.');
     },
     createProject: function (meta, transcript) {
-      if (UI.me) return UI.api('project_create', meta, transcript || null).then(function (r) { return r.project; });
+      if (UI.me) {
+        var still = meta.thumb; meta = Object.assign({}, meta); delete meta.thumb;
+        return UI.api('project_create', meta, transcript || null).then(function (r) { RS.covers.set(r.project.id, still); return RS.covers.on(r.project); });
+      }
       var d = L();
       if (d.projects.length >= 12) return fail('Guests can keep 12 projects in this browser. Delete one, or sign up for more.');
       var p = Object.assign({ id: RS.uid('l'), title: meta.title || meta.file_name || 'Untitled video', created: nowIso(), updated: nowIso(), settings: {}, clips: [] }, meta);
@@ -246,13 +272,18 @@
       return Promise.resolve(full(p));
     },
     updateProject: function (id, fields) {
-      if (UI.me && !/^l/.test(id)) return UI.api('project_update', id, fields).then(function (r) { return r.project; });
+      if (UI.me && !/^l/.test(id)) {
+        if (fields.thumb) { RS.covers.set(id, fields.thumb); fields = Object.assign({}, fields); delete fields.thumb; if (!Object.keys(fields).length) return Promise.resolve(null); }
+        return UI.api('project_update', id, fields).then(function (r) { return r.project; });
+      }
       var d = L(), p = lproj(d, id);
       if (!p) return fail('That project isn\'t here any more.');
+      if (fields.settings) fields = Object.assign({}, fields, { settings: Object.assign({}, p.settings, fields.settings) });
       Object.assign(p, fields, { updated: nowIso() }); Lsave(d);
       return Promise.resolve(summary(p));
     },
     deleteProject: function (id) {
+      RS.covers.set(id, null);
       if (UI.me && !/^l/.test(id)) return UI.api('project_delete', id);
       var d = L(); d.projects = d.projects.filter(function (p) { return p.id !== id; }); Lsave(d);
       return Promise.resolve({ ok: true });
@@ -299,7 +330,7 @@
       if (!f) return fail('That clip isn\'t here any more.');
       var before = RS.badgesFor(localStats(d)).filter(function (b) { return b.got; }).map(function (b) { return b.key; });
       var st = RS.fullStyle(f.c.style);
-      d.exports.push({ at: nowIso(), seconds: info.seconds || 0, aspect: st.aspect, captions: !!st.captions, project: f.p.id, clip: cid });
+      d.exports.push({ at: nowIso(), seconds: info.seconds || 0, aspect: st.aspect, captions: !!st.captions, project: f.p.id, clip: cid, title: f.c.title, format: info.format || '', show: f.p.show || null });
       f.c.status = 'exported'; f.c.export_count = (f.c.export_count || 0) + 1; f.c.exported_at = nowIso();
       Lsave(d);
       var s = localStats(d);
@@ -316,20 +347,63 @@
     },
     /* Every reel that's ready or exported, across projects, for the posting plan (server: Studio.plan_get). */
     plan: function () {
-      if (UI.me) return UI.api('plan_get').then(function (r) { return r.reels; });
+      if (UI.me) return UI.api('plan_get').then(function (r) { r.reels.forEach(RS.covers.on); return r.reels; });
       var out = [];
-      L().projects.forEach(function (p) {
+      var all = L();
+      all.projects.forEach(function (p) {
+        var sh = lshow(all, p.show);
         (p.clips || []).forEach(function (c) {
           if (c.status === 'draft' && !(c.post && c.post.at)) return;
           var kw = RS.wordsIn(p.transcript && p.transcript.words, c.start, c.end);
           out.push(JSON.parse(JSON.stringify({ id: c.id, project_id: p.id, project: p.title, sample: !!p.sample, thumb: p.thumb || '', title: c.title, seconds: c.end - c.start,
-            score: c.score, status: c.status, style: c.style, start: c.start, post: c.post || {}, words: kw.slice(0, 120) })));
+            score: c.score, status: c.status, style: c.style, start: c.start, post: c.post || {}, words: kw.slice(0, 120), show: sh ? sh.name : '', hashtags: sh ? sh.kit.hashtags || '' : null })));
         });
       });
       return Promise.resolve(out);
     },
     localProjects: function () { return L().projects; },
-    forgetLocal: function (ids) { var d = L(); d.projects = d.projects.filter(function (p) { return ids.indexOf(p.id) < 0; }); Lsave(d); }
+    localShows: function () { return L().shows; },
+    forgetLocal: function (ids, shows) { var d = L(); d.projects = d.projects.filter(function (p) { return ids.indexOf(p.id) < 0; }); if (shows) d.shows = []; Lsave(d); },
+
+    /* Shows, one per client or programme (server: Shows.py; guests: two, in this browser). */
+    shows: function () {
+      if (UI.me) return UI.api('shows_list').then(function (r) { return r.shows; });
+      var d = L(); return Promise.resolve(d.shows.map(function (s) { return { id: s.id, name: s.name, projects: d.projects.filter(function (p) { return p.show === s.id; }).length }; }));
+    },
+    showGet: function (id) {
+      if (UI.me) return UI.api('show_get', id).then(function (r) { r.projects.forEach(RS.covers.on); return r; });
+      var d = L(), s = lshow(d, id); if (!s) return fail(/^s/.test(id) ? 'That show isn\'t in this browser.' : 'That show isn\'t here any more.');
+      var ps = d.projects.filter(function (p) { return p.show === id; }), ready = [];
+      ps.forEach(function (p) { (p.clips || []).forEach(function (c) { if (c.status === 'ready') ready.push({ id: c.id, project_id: p.id, project: p.title, title: c.title, seconds: c.end - c.start }); }); });
+      var ex = d.exports.filter(function (e) { return e.show === id; }).map(function (e) {
+        var p = lproj(d, e.project), f = p && lclip(d, e.clip); return { title: e.title || (f ? f.c.title : 'A deleted reel'), project: p ? p.title : '', seconds: e.seconds, aspect: e.aspect, format: e.format || '', at: e.at, clip: f ? e.clip : null, project_id: p ? p.id : null }; }).reverse();
+      return Promise.resolve(JSON.parse(JSON.stringify({ show: s, projects: ps.map(summary), ready: ready, exports: ex.slice(0, 200), export_count: ex.length })));
+    },
+    showCreate: function (name) {
+      if (UI.me) return UI.api('show_create', name).then(function (r) { return r.show; });
+      var d = L(); name = String(name || '').trim().slice(0, 60);
+      if (name.length < 2) return fail('Give the show a name (at least 2 characters).');
+      if (d.shows.length >= 2) return fail('Guests can keep 2 shows in this browser. Sign up to keep them in your account.');
+      var s = { id: RS.uid('s'), name: name, kit: Object.assign({}, d.brand), words: [] }; d.shows.push(s); Lsave(d);
+      return Promise.resolve(JSON.parse(JSON.stringify(s)));
+    },
+    showSave: function (id, fields) {
+      if (UI.me) return UI.api('show_save', id, fields).then(function (r) { return r.show; });
+      var d = L(), s = lshow(d, id); if (!s) return fail('That show isn\'t here any more.');
+      if (fields.name != null && String(fields.name).trim().length < 2) return fail('Give the show a name (at least 2 characters).');
+      Object.assign(s, fields); Lsave(d); return Promise.resolve(JSON.parse(JSON.stringify(s)));
+    },
+    showDelete: function (id) {
+      if (UI.me) return UI.api('show_delete', id);
+      var d = L(); d.shows = d.shows.filter(function (s) { return s.id !== id; });
+      d.projects.concat(d.exports).forEach(function (x) { if (x.show === id) x.show = null; }); Lsave(d); return Promise.resolve({ ok: true });
+    },
+    projectShow: function (pid, sid) {
+      if (UI.me && !/^l/.test(pid)) return UI.api('project_show', pid, sid || null).then(function (r) { return r.show; });
+      var d = L(), p = lproj(d, pid); if (!p) return fail('That project isn\'t here any more.');
+      p.show = sid || null; d.exports.forEach(function (e) { if (e.project === pid) e.show = p.show; }); Lsave(d);
+      return Promise.resolve(JSON.parse(JSON.stringify(lshow(d, sid))));
+    }
   };
 
   /* ------------------------------------------------------------------ the vault: videos kept on this device (OPFS) */
@@ -443,7 +517,7 @@
       return RS.vault.get('video-' + p.id).then(function (f) { return f ? RS.media.open(p.id, f, p.file_name) : null; }).catch(function () { return null; });
     },
     keep: function (pid, file) { return RS.vault.save('video-' + pid, file); },
-    forget: function (pid) { RS.media.release(pid); RS.vault.drop('video-' + pid); RS.vault.drop('analysis-' + pid + '.json'); delete RS.analyses[pid]; }
+    forget: function (pid, clips) { (clips || []).forEach(function (c) { RS.vault.drop('follow-' + c.id + '.json'); }); RS.media.release(pid); RS.vault.drop('video-' + pid); RS.vault.drop('analysis-' + pid + '.json'); delete RS.analyses[pid]; }
   };
   RS.analyses = {};  // pid -> analysis (see _b_smart.html)
 

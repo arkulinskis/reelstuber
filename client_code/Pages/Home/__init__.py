@@ -45,6 +45,9 @@ class Home(HomeTemplate):
         self.s_projects_label.text = "project" if len(projects) == 1 else "projects"
         self.projects_count.text = state.plural(len(projects), "video") if projects else ""
         self.projects_panel.items = projects
+        shows = d.get("shows") or []
+        self.shows_panel.items = shows
+        self.shows_row.visible = bool(shows)
         self.projects_panel.visible = bool(projects)
         self.no_projects.visible = not projects
         self.stats_line.visible = bool(projects)

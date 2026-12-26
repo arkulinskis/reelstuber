@@ -6,7 +6,7 @@
      RS.strays(words, a, s, e)       sounds no caption word covers: the ums the model left out -> [[s, e, '', 1], ...]
      RS.finishSentence(...)          a clip that starts and ends on whole sentences
      RS.shiftWords(...)              move caption words earlier or later
-     RS.safeIssues(style, layers)    what the apps' own buttons would cover
+     RS.SAFE / safeIssues(style)     what the apps' own buttons would cover, per app
      RS.ics(events) / RS.receipt()   the posting plan as a calendar file, the privacy receipt as a picture */
 (function () {
   'use strict';
@@ -148,23 +148,33 @@
     return { d: d, words: words.map(function (w, k) { return on[k] ? [+Math.max(0, w[0] + d).toFixed(3), +Math.max(0.05, w[1] + d).toFixed(3), w[2]] : w; }) };
   };
 
-  /* ---------- safe zones. The apps don't publish fixed numbers for normal posts and change them often: these are the
-     cautious side of the 2026 guides (about 110 px on top, 320 px at the bottom, 120 px on the right of 1080 x 1920). */
-  RS.SAFE = { top: 0.058, bottom: 0.833, right: 0.889 };
+  /* ---------- safe zones: what each app's own buttons and texts cover, in pixels of a 1080 x 1920 reel. The apps don't
+     publish fixed numbers for normal posts; these come from a guide with one table per app, checked on the date below. */
+  RS.SAFE = {
+    checked: '26 December 2026',
+    apps: [
+      { k: 'all', name: 'All three', top: 210, bottom: 320, left: 60, right: 120 },
+      { k: 'tiktok', name: 'TikTok', top: 108, bottom: 320, left: 60, right: 120 },
+      { k: 'reels', name: 'Reels', top: 210, bottom: 310, left: 0, right: 84 },
+      { k: 'shorts', name: 'Shorts', top: 120, bottom: 300, left: 0, right: 96 }],
+    sources: [['Adaptly: safe zones per app', 'https://adaptlypost.com/blog/social-media-safe-zones-2026-complete-guide'], ['Reap: why there is no fixed box', 'https://reap.video/blog/short-form-video-safe-zones']],
+    app: function () { var k = UI.store.get('rs-safe-app', 'all'); return RS.SAFE.apps.filter(function (a) { return a.k === k; })[0] || RS.SAFE.apps[0]; },
+    zone: function () { var a = RS.SAFE.app(); return { top: a.top / 1920, bottom: 1 - a.bottom / 1920, left: a.left / 1080, right: 1 - a.right / 1080, name: a.name }; }
+  };
   RS.safeIssues = function (st) {
-    var out = [], Z = RS.SAFE;
+    var out = [], Z = RS.SAFE.zone();
     if (st.aspect !== '9:16') return out;
     if (st.captions && (st.capPos > Z.bottom - 0.035 || st.capPos < Z.top + 0.03)) out.push({ k: 'cap', txt: 'The captions' });
     if (st.handle && (st.handlePos === 'bl' || st.handlePos === 'br')) out.push({ k: 'handle', txt: 'Your handle' });
-    var L = (st.layers || []).filter(function (l) { return l.y > Z.bottom || l.y < Z.top || l.x > Z.right; });
+    var L = (st.layers || []).filter(function (l) { return l.y > Z.bottom || l.y < Z.top || l.x > Z.right || l.x < Z.left; });
     if (L.length) out.push({ k: 'layers', txt: L.length === 1 ? 'A sticker or text' : L.length + ' stickers or texts' });
     return out;
   };
   RS.makeSafe = function (st) {
-    var Z = RS.SAFE;
-    st.capPos = RS.clamp(st.capPos, Z.top + 0.06, 0.74);
+    var Z = RS.SAFE.zone();
+    st.capPos = +RS.clamp(st.capPos, Z.top + 0.06, Math.min(0.74, Z.bottom - 0.06)).toFixed(3);
     if (st.handlePos === 'bl') st.handlePos = 'tl'; if (st.handlePos === 'br') st.handlePos = 'tr';
-    (st.layers || []).forEach(function (l) { l.y = RS.clamp(l.y, Z.top + 0.04, Z.bottom - 0.05); l.x = Math.min(l.x, Z.right - 0.09); });
+    (st.layers || []).forEach(function (l) { l.y = RS.clamp(l.y, Z.top + 0.04, Z.bottom - 0.05); l.x = RS.clamp(l.x, Z.left + 0.04, Z.right - 0.09); });
     return st;
   };
 
@@ -228,7 +238,7 @@
         g.textAlign = 'right'; g.font = '700 38px "DM Sans", sans-serif'; g.fillText(r[1], 860, y); y += 98;
       });
       g.fillStyle = '#C6F432'; g.strokeStyle = '#1A1033'; g.lineWidth = 6; RS.rr(g, 220, 985, 640, 130, 28); g.fill(); g.stroke();
-      g.fillStyle = '#1A1033'; g.textAlign = 'center'; g.font = '800 44px "Bricolage Grotesque", sans-serif'; g.fillText('0 bytes of video uploaded', 540, 1068);
+      g.fillStyle = '#1A1033'; g.textAlign = 'center'; g.font = '800 44px "Bricolage Grotesque", sans-serif'; g.fillText(o.sent ? RSNET.kb(o.sent) + ' of media sent' : '0 bytes of video uploaded', 540, 1068);
       g.restore();
       g.textAlign = 'center'; g.fillStyle = '#FFFFFF'; g.font = '700 32px "DM Sans", sans-serif'; g.fillText('reelstuber.arvifun.com', 540, 1310);
       return c;

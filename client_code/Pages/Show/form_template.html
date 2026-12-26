@@ -1,0 +1,55 @@
+<anvil-form layout="Reelstuber.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="ui-wrap sh">
+      <a class="ui-btn sm ghost" href="#home"><i class="ic ic-back"></i>Studio</a>
+      <div class="st-empty" anvil:name="gone_part"><anvil-component type="Label" name="gone_text" prop:role='["st-empty-t"]'></anvil-component></div>
+      <div anvil:name="full_part">
+        <div class="sh-head">
+          <div class="sh-look"><anvil-component type="Reelstuber.Components.StylePreview" name="look" prop:label="The look of this show"></anvil-component></div>
+          <div class="sh-id">
+            <h1 class="ui-sr">Show</h1>
+            <anvil-component type="TextBox" name="name_box" prop:role='["sh-name"]'></anvil-component>
+            <p>New clips in this show start with its own look, and its captions use its own names. Only you can see it.</p>
+            <div class="ui-row"><a class="ui-btn" anvil:name="kit_link" href="#brand"><i class="ic ic-palette"></i>Change the look</a></div>
+          </div>
+        </div>
+
+        <section class="sh-sec">
+          <h2>Names</h2>
+          <p class="muted">What the captions get wrong, and how to write it. Whole words only; separate several spellings with commas.</p>
+          <div class="sh-add">
+            <label class="ui-field"><span>It hears</span><anvil-component type="TextBox" name="heard_box" prop:placeholder="reel stuber, real stuber"></anvil-component></label>
+            <label class="ui-field"><span>Write</span><anvil-component type="TextBox" name="written_box" prop:placeholder="Reelstuber"></anvil-component></label>
+            <anvil-component type="Button" name="add_button" prop:text="Add" prop:role='["btn", "btn-primary"]'></anvil-component>
+          </div>
+          <anvil-component type="RepeatingPanel" name="names_panel" prop:item_template="Reelstuber.Items.FixRow" prop:role='["sh-fixes"]'></anvil-component>
+          <anvil-component type="Button" name="fix_button" prop:text="Fix the captions already written" prop:role='["btn", "btn-sm"]'></anvil-component>
+          <div class="sh-changes" anvil:name="changes_part">
+            <anvil-component type="Label" name="fixed_label" prop:role='["t", "sh-written"]'></anvil-component>
+            <anvil-component type="Button" name="undo_button" prop:text="Undo" prop:role='["btn", "btn-sm"]'></anvil-component>
+            <anvil-component type="Label" name="changes_label" prop:role='["sh-lines"]'></anvil-component>
+          </div>
+        </section>
+
+        <section class="sh-sec" anvil:name="ready_part">
+          <h2>Ready to post</h2>
+          <anvil-component type="RepeatingPanel" name="ready_panel" prop:item_template="Reelstuber.Items.ExportRow" prop:role='["sh-list"]'></anvil-component>
+          <a class="ui-btn sm" href="#plan"><i class="ic ic-calendar"></i>Plan when to post</a>
+        </section>
+
+        <section class="sh-sec" anvil:name="projects_part">
+          <h2>Videos</h2>
+          <anvil-component type="RepeatingPanel" name="projects_panel" prop:item_template="Reelstuber.Items.ProjectCard" prop:role='["st-grid"]'></anvil-component>
+        </section>
+        <p class="muted" anvil:name="no_projects">No videos in this show yet. Open a project and choose <b>More → Put in a show</b>.</p>
+
+        <section class="sh-sec" anvil:name="exports_part">
+          <div class="st-sec"><h2>Exported</h2><anvil-component type="Label" name="exports_count" prop:role='["fine-print"]'></anvil-component></div>
+          <anvil-component type="RepeatingPanel" name="exports_panel" prop:item_template="Reelstuber.Items.ExportRow" prop:role='["sh-list"]'></anvil-component>
+          <anvil-component type="Button" name="csv_button" prop:text="Save the list (.csv)" prop:role='["btn", "btn-sm"]'></anvil-component>
+        </section>
+        <anvil-component type="Button" name="delete_button" prop:text="Delete this show" prop:role='["btn", "btn-sm", "btn-ghost"]'></anvil-component>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

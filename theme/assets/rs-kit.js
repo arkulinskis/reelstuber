@@ -152,8 +152,8 @@
     }
     return res;
   }
-  UI.api = function (fn) { return send('call', { fn: fn, args: Array.prototype.slice.call(arguments, 1), quiet: false }).then(expected); };
-  UI.apiQuiet = function (fn) { return send('call', { fn: fn, args: Array.prototype.slice.call(arguments, 1), quiet: true }).then(expected); };
+  UI.api = function (fn) { RSNET.saved(fn, Array.prototype.slice.call(arguments, 1)); return send('call', { fn: fn, args: Array.prototype.slice.call(arguments, 1), quiet: false }).then(expected); };
+  UI.apiQuiet = function (fn) { RSNET.saved(fn, Array.prototype.slice.call(arguments, 1)); return send('call', { fn: fn, args: Array.prototype.slice.call(arguments, 1), quiet: true }).then(expected); };
   window.addEventListener('unhandledrejection', function (e) {
     if (e.reason && e.reason.uiApi) { e.preventDefault(); UI.toast(e.reason.message, 'error'); }
   });
@@ -169,6 +169,11 @@
 
   /* Python gets JSON text from the engines' promises (RS.json.*): real dicts on the Python side, no JS proxies. */
   RS.json = {
+    fixShow: function (id, name) { return RS.fixShow({ id: id, name: name }).then(function (r) { return JSON.stringify({ places: r.places, videos: r.videos, changes: r.changes.slice(0, 200) }); }); },
+    csv: function (name, rowsJson) {
+      var rows = JSON.parse(rowsJson).map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }).join(','); });
+      RS.download(new Blob(['\ufeff' + rows.join('\r\n') + '\r\n'], { type: 'text/csv' }), RS.slug(name) + '-exports.csv');
+    },
     db: function (method, argsJson) {
       var args = argsJson ? JSON.parse(argsJson) : [];
       return Promise.resolve(RS.db[method].apply(RS.db, args)).then(function (r) { return JSON.stringify(r === undefined ? null : r); });
@@ -193,14 +198,16 @@
   };
   /* Move the projects a guest made in this browser into the new account (and their kept videos). Resolves to the count. */
   RS.importLocal = function () {
-    var local = RS.db.localProjects();
-    return UI.api('projects_import', local).then(function (r) {
+    var local = RS.db.localProjects(), shows = RS.db.localShows();
+    return UI.api('projects_import', local.map(function (p) { var q = Object.assign({}, p); delete q.thumb; return q; }), shows).then(function (r) {
+      if (r.shows_left_out && r.shows_left_out.length) UI.toast('There was no room for ' + r.shows_left_out.join(', ') + '. Its projects came over without a show.');
       return Promise.all(r.imported.map(function (x) {
+        var was = local.filter(function (p) { return p.id === x.local_id; })[0]; if (was && was.thumb) RS.covers.set(x.id, was.thumb);
         return RS.vault.get('video-' + x.local_id).then(function (f) {
           return f ? RS.vault.save('video-' + x.id, f).then(function () { return RS.vault.drop('video-' + x.local_id); }) : null;
         });
       })).then(function () {
-        RS.db.forgetLocal(local.map(function (p) { return p.id; }));
+        RS.db.forgetLocal(local.map(function (p) { return p.id; }), !(r.shows_left_out && r.shows_left_out.length));
         return r.imported.length;
       });
     });

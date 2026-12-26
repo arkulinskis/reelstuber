@@ -56,6 +56,7 @@
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:60px;margin-bottom:18px"></div><div class="ui-skel" style="height:420px"></div></div>';
 
     function words() { return P.transcript && P.transcript.words || []; }
+    function tr() { return P.transcript && P.transcript.tr; }
     function clipById(id) { return P.clips.filter(function (c) { return c.id === id; })[0]; }
     function thumbFor(t) {
       if (A && A.thumbs.length) { var best = A.thumbs[0]; A.thumbs.forEach(function (x) { if (Math.abs(x.t - t) < Math.abs(best.t - t)) best = x; }); return best.src; }
@@ -85,7 +86,7 @@
           return '<button type="button" data-set="vibe" data-v="' + o[0] + '" class="' + (settings.vibe === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         (P.clips.some(function (c) { return c.source === 'auto'; }) ? RS.switchHtml('replace', 'Replace untouched drafts', settings.replace, 'Clips you edited, marked ready or exported always stay.') : '') +
         '<div data-run hidden class="pj-run"><b data-run-msg>Getting ready…</b><div class="rs-progress"><i data-run-bar></i></div></div>' +
-        '<button class="ui-btn primary lg block" data-find-go style="margin-top:10px"' + (M && !tooShort ? '' : ' disabled') + '>' + UI.icon('sparkle') + (P.clips.length ? 'Find more reels' : 'Find my reels') + '</button>' +
+        '<button class="ui-btn primary lg block" data-find-go style="margin-top:10px"' + (M && !tooShort ? '' : ' disabled') + '>' + UI.icon('sparkle') + (P.clips.length ? 'Find more reels' : 'Find my reels') + '</button><button type="button" class="sh-tline" data-taste>' + esc(RS.tasteLine(P)) + '</button>' +
         (A && A.notes.length ? '<p class="ui-hint">' + esc(A.notes.join(' ')) + '</p>' : '') +
         (tooShort ? '<p class="ui-hint">This video is very short: add a clip by hand instead.</p>' : '') + '</div>';
     }
@@ -97,7 +98,7 @@
         '<div class="pj-head"><a class="ui-btn sm ghost" href="#home" data-go="home">' + UI.icon('back') + 'Studio</a>' +
         '<div class="grow"><input class="pj-title" data-title value="' + esc(P.title) + '" maxlength="120" aria-label="Project name">' +
         '<div class="pj-meta"><span>' + RS.fmt(P.duration) + '</span><span>·</span><span>' + (P.width ? P.width + '×' + P.height : '') + '</span><span>·</span><span>' + RS.size(P.file_size) + '</span>' +
-        (P.sample ? '<span class="rs-sticker">🍿 Sample</span>' : '') + '<span class="pj-cap ui-badge' + (tr ? ' lime' : '') + '">' + UI.icon('cc') + (tr ? UI.plural(tr, 'caption word') : 'No captions yet') + '</span></div></div>' +
+        (P.show ? '<a class="ui-badge sh-badge" href="#show/' + encodeURIComponent(P.show.id) + '" data-go="show/' + esc(P.show.id) + '">' + esc(P.show.name) + '</a>' : '') + (P.sample ? '<span class="rs-sticker">🍿 Sample</span>' : '') + '<span class="pj-cap ui-badge' + (tr ? ' lime' : '') + '">' + UI.icon('cc') + (tr ? UI.plural(tr, 'caption word') : 'No captions yet') + '</span></div></div>' +
         '<div class="pj-menu"><button class="ui-btn sm" data-pmore>' + UI.icon('more') + 'More</button></div></div>' +
         (M ? '<section class="pj-film" data-film aria-label="Your video as a strip of film"><p class="pj-film-tip" data-film-tip></p></section>' : '') +
         '<div class="pj-grid"><div>' +
@@ -107,7 +108,7 @@
           '<span class="ui-spacer"></span><button class="ui-btn sm" data-in>[ In</button><button class="ui-btn sm" data-out>Out ]</button>' +
           '<button class="ui-btn sm lime" data-add>' + UI.icon('plus') + 'Add clip</button></div>' +
           '<div class="pj-ctrl"><button class="ui-btn sm" data-words>' + UI.icon('type') + 'Pick from words</button><button class="ui-btn sm" data-chapters>' + UI.icon('list') + 'Chapters → clips</button><button class="ui-btn sm" data-captions>' + UI.icon('cc') + 'Captions</button>' +
-          '<span class="ui-spacer"></span><span class="rs-lock">' + UI.icon('lock') + 'On this device</span></div></div></div>'
+          '<span class="ui-spacer"></span>' + RSNET.pill() + '</div></div></div>'
           : '<label class="pj-relink" data-relink><span class="em">📼</span><h3>Where\'s the video?</h3><p class="muted">Reelstuber never uploads your video, so it needs the file again on this device: <b>' +
             esc(P.file_name) + '</b> (' + RS.size(P.file_size) + ', ' + RS.fmt(P.duration) + '). Your clips and edits are safe.</p>' +
             '<span class="ui-btn primary">' + UI.icon('upload') + 'Choose the file</span><input type="file" accept="video/*,.mkv,.mov" data-relink-file hidden></label>') +
@@ -281,6 +282,7 @@
         A = a; prog(1, 'Ranking the bangers…');
         var found = RS.findClips(A, words(), settings);
         if (!found.length) throw Object.assign(new Error('We couldn\'t find good moments for that length. Try a shorter length.'), { uiApi: true });
+        found = found.concat(RS.taste.extra(P, A, words(), settings, found));
         var clips = found.map(function (c) { return Object.assign(c, { style: RS.styleFor({ hook: c.hook }) }); });
         clips.forEach(function (c) { delete c.hook; });
         var replace = settings.replace && P.clips.some(function (c) { return c.source === 'auto'; });
@@ -347,37 +349,30 @@
       });
     }
 
+    function spoken() { return (P.transcript && P.transcript.lang) || UI.store.get('rs-spoken', 'en'); }
     /* ---------- captions for the whole project */
     function captionsModal() {
       var n = words().length, src = P.transcript && P.transcript.source;
       var m = UI.modal('<h2>Captions</h2><p class="muted">' + (n ? 'This project has <b>' + UI.plural(n, 'word') + '</b> of captions' + (src ? ' (' + esc({ whisper: 'written on this device', srt: 'from a subtitle file', sample: 'from the sample', manual: 'typed by you' }[src] || src) + ')' : '') + '.'
         : 'No captions yet. Pick a way to add them: they show up on every clip, word by word.') + '</p>' +
         '<div class="ui-stack"><div class="ui-card flat tight"><h4>' + UI.icon('wand') + ' Write them on this device <span class="ui-badge">beta</span></h4>' +
-        '<p class="small muted">Speech-to-text runs in your browser. The first time, it downloads a small model (about 40 MB). Your sound never leaves this device.</p>' +
-        '<div class="ui-row"><select data-lang style="max-width:200px"><option value="en">English</option><option value="multi">Another language</option></select>' +
+        '<p class="small muted">Speech-to-text runs in your browser. The first time, it downloads a small model (about 40 MB). Your sound never leaves this device. English comes out best.</p>' +
+        '<div class="ui-row"><select data-lang aria-label="Language that is spoken" style="max-width:200px">' + RS.tr.LANGS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === spoken() ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select>' +
         '<select data-scope style="max-width:220px"><option value="clips">Just my clips (' + P.clips.length + ')</option>' + (P.duration <= 1200 ? '<option value="all">The whole video</option>' : '') + '</select>' +
         '<button class="ui-btn primary" data-tx' + (M && (P.clips.length || P.duration <= 1200) ? '' : ' disabled') + '>' + UI.icon('wand') + 'Start</button></div>' +
         '<div data-tx-run hidden class="pj-run"><b data-tx-msg>Starting…</b><div class="rs-progress"><i data-tx-bar></i></div></div></div>' +
         '<div class="ui-card flat tight"><h4>' + UI.icon('upload') + ' Import a subtitle file</h4><p class="small muted">An .srt or .vtt file (YouTube Studio → Subtitles → Download). Replaces what\'s here.</p>' +
         '<label class="ui-btn">' + UI.icon('upload') + 'Choose .srt / .vtt<input type="file" accept=".srt,.vtt,text/vtt" data-subs hidden></label></div>' +
-        '<div class="ui-card flat tight pf-card"><h4>' + UI.icon('search') + ' Fix a word everywhere</h4>' +
-        (n ? '<p class="small muted">Misheard a name? Fix it once and every clip in this project gets it.</p>' +
-          '<div class="pf-row"><label class="ui-field"><span>Find</span><input data-fx-f maxlength="60" placeholder="reel stuber" autocomplete="off"></label>' +
-          '<label class="ui-field"><span>Replace with</span><input data-fx-r maxlength="80" placeholder="Reelstuber" autocomplete="off"></label></div>' +
-          '<div class="pf-go"><span class="small muted" data-fx-n aria-live="polite">Type a word or a few words.</span><span class="ui-spacer"></span>' +
-          '<label class="pf-keep"><input type="checkbox" data-fx-keep checked> Remember this fix</label>' +
-          '<button type="button" class="ui-btn primary sm" data-fx-go disabled>' + UI.icon('check') + 'Replace all</button></div>'
-          : '<p class="small muted">Once this project has captions you can fix a misheard word everywhere at once.</p>') +
-        '<div data-fx-list></div></div>' +
+        '<div class="ui-card flat tight pf-card" data-names></div>' +
         (n ? '<button class="ui-btn danger" data-clear>' + UI.icon('trash') + 'Remove all captions</button>' : '') + '</div>');
       var el = m.el;
-      wireFixes(el);
+      RS.namesPanel(el.querySelector('[data-names]'), { P: P, words: words, save: function (ws) { return saveWords(ws); } });
       el.querySelector('[data-subs]').addEventListener('change', function (e) {
         var f = e.target.files[0]; if (!f) return;
         f.text().then(function (txt) {
           var ws = RS.parseSubs(txt);
           if (!ws.length) throw Object.assign(new Error('No captions found in that file.'), { uiApi: true });
-          return saveWords(ws, 'srt').then(function () { m.close(); UI.toast('Imported ' + UI.plural(ws.length, 'word'), 'ok'); });
+          return saveWords(RS.applyNames(ws, RS.names.of(P)).words, 'srt').then(function () { m.close(); UI.toast('Imported ' + UI.plural(ws.length, 'word'), 'ok'); });
         });
       });
       var clr = el.querySelector('[data-clear]');
@@ -387,51 +382,12 @@
         var ranges = scope === 'all' ? [[0, P.duration]] : mergeRanges(P.clips.map(function (c) { return [c.start, c.end]; }));
         if (scope === 'all') { ranges = []; for (var t = 0; t < P.duration; t += 60) ranges.push([t, Math.min(P.duration, t + 60)]); }
         var run = el.querySelector('[data-tx-run]'), bar = el.querySelector('[data-tx-bar]'), msg = el.querySelector('[data-tx-msg]');
-        run.hidden = false; btn.disabled = true;
+        run.hidden = false; btn.disabled = true; UI.store.set('rs-spoken', lang);
         RS.transcribe(M, ranges, lang, function (f, t) { bar.style.width = Math.round(f * 100) + '%'; msg.textContent = t; }).then(function (ws) {
-          var fx = RS.applyFixes(RS.mergeWords(words(), ws, ranges));
-          return saveWords(fx.words, 'whisper').then(function () { m.close(); UI.toast('Captions ready: ' + UI.plural(ws.length, 'word') + (fx.n ? ' (your word fixes: ' + fx.n + ')' : ''), 'ok'); RS.confetti(60); });
+          var fx = RS.applyNames(RS.mergeWords(words(), ws, ranges), RS.names.of(P));
+          return saveWords(fx.words, 'whisper', lang).then(function () { m.close(); UI.toast('Captions ready: ' + UI.plural(ws.length, 'word') + (fx.n ? '. Names fixed: ' + fx.changes.slice(0, 3).map(function (c) { return c.from + ' → ' + c.to; }).join(', ') + (fx.n > 3 ? ' and ' + (fx.n - 3) + ' more' : '') : ''), 'ok'); RS.confetti(60); });
         }).catch(function (err) { run.hidden = true; btn.disabled = false; UI.toast(err.message, 'error'); });
       };
-    }
-    /* ---------- Fix a word everywhere (inside the Captions dialog) */
-    function wireFixes(el) {
-      var f = el.querySelector('[data-fx-f]'), r = el.querySelector('[data-fx-r]'), go = el.querySelector('[data-fx-go]'), cnt = el.querySelector('[data-fx-n]'), list = el.querySelector('[data-fx-list]');
-      function drawList() {
-        var l = RS.fixes.list();
-        list.innerHTML = l.length ? '<p class="small muted pf-kept">Kept fixes (used whenever captions are written on this device):</p><div class="pf-chips">' + l.map(function (x, i) {
-          return '<span class="pf-chip"><span>' + esc(x.f) + ' → <b>' + esc(x.r) + '</b></span><button type="button" data-fx-del="' + i + '" aria-label="Forget this fix">' + UI.icon('x') + '</button></span>'; }).join('') + '</div>' +
-          (words().length ? '<button type="button" class="ui-btn sm" data-fx-all>' + UI.icon('refresh') + 'Apply kept fixes now</button>' : '') : '';
-      }
-      function count() {
-        if (!f) return;
-        var q = f.value.trim(), k = q ? RS.countWord(words(), q, r.value) : 0;
-        cnt.textContent = !q ? 'Type a word or a few words.' : k ? UI.plural(k, 'match', 'matches') + ' in this project' : 'No matches. Try fewer words.';
-        go.disabled = !(k && r.value.trim());
-      }
-      function apply(words2, n) {
-        return saveWords(words2, (P.transcript && P.transcript.source) || 'manual').then(function () { count(); drawList(); UI.toast('Fixed ' + UI.plural(n, 'place') + ' in your captions', 'ok'); });
-      }
-      if (f) {
-        f.addEventListener('input', count); r.addEventListener('input', count);
-        r.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); go.click(); } });
-        go.onclick = function () {
-          var res = RS.fixWords(words(), f.value, r.value);
-          if (!res.n) { count(); return; }
-          if (el.querySelector('[data-fx-keep]').checked) RS.fixes.add(f.value, r.value);
-          UI.busy(go, apply(res.words, res.n)).then(function () { f.value = ''; r.value = ''; count(); f.focus(); });
-        };
-      }
-      list.addEventListener('click', function (e) {
-        var del = e.target.closest('[data-fx-del]');
-        if (del) { RS.fixes.remove(+del.getAttribute('data-fx-del')); drawList(); count(); return; }
-        if (e.target.closest('[data-fx-all]')) {
-          var res = RS.applyFixes(words());
-          if (!res.n) { UI.toast('Your captions already have every kept fix.'); return; }
-          apply(res.words, res.n);
-        }
-      });
-      drawList();
     }
     function mergeRanges(rs) {
       rs.sort(function (a, b) { return a[0] - b[0]; });
@@ -439,9 +395,9 @@
       rs.forEach(function (r) { var l = out[out.length - 1]; if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else out.push([r[0], r[1]]); });
       return out;
     }
-    function saveWords(ws, source) {
-      var tr = { source: source, words: ws };
-      return RS.db.updateProject(pid, { transcript: tr }).then(function () { P.transcript = tr; draw(); });
+    function saveWords(ws, source, lang) {
+      var t = RS.withWords(P.transcript, ws, source); if (lang) t.lang = lang;
+      return RS.db.updateProject(pid, { transcript: t }).then(function () { P.transcript = t; draw(); });
     }
 
     /* ---------- Pick from the words: tap the first and the last word of the transcript to make a clip */
@@ -552,6 +508,7 @@
     function reviewDeck() {
       if (!M) return;
       var list = P.clips.filter(function (c) { return c.status === 'draft'; });
+      if (RS.taste.learn(P)) list = list.map(function (c, k) { return [c, RS.taste.score(P, c, words()), k]; }).sort(function (a, b) { return b[1] - a[1] || a[2] - b[2]; }).map(function (x) { return x[0]; });
       if (!list.length) { UI.toast('No drafts to review: every clip is ready or exported.'); return; }
       M.el.pause(); stopAt = null;
       var i = 0, done = [], player = null, plan = null, busyNow = false, swiped = false;
@@ -571,7 +528,7 @@
         if (player) { player.destroy(); player = null; }
         if (i >= list.length) return summary();
         var c = list[i];
-        plan = RS.plan(c, words(), A);
+        plan = RS.plan(c, words(), A, tr());
         root.innerHTML = '<div class="rv-top"><span class="ui-badge">' + (i + 1) + ' / ' + list.length + '</span>' +
           (c.score != null ? '<span class="pj-score">' + Math.round(c.score) + '</span>' : '') + (c.label ? '<span class="small muted">' + esc(c.label) + '</span>' : '') +
           '<span class="ui-spacer"></span>' + (i ? '<button type="button" class="ui-btn sm ghost" data-rv-back>' + UI.icon('back') + 'Back</button>' : '') + '</div>' +
@@ -617,12 +574,12 @@
         if (cardEl) cardEl.classList.add(keep ? 'fly-keep' : 'fly-skip');
         var save = keep ? RS.db.saveClip(c.id, { status: 'ready' }).then(function (nc) { Object.assign(c, nc); }) : Promise.resolve();
         Promise.all([save, new Promise(function (r) { setTimeout(r, 200); })]).then(function () {
-          done.push({ c: c, keep: keep }); i++; busyNow = false; card();
+          done.push({ c: c, keep: keep }); RS.taste.note(P, c, keep, words()); i++; busyNow = false; card();
         }, function (err) { busyNow = false; if (cardEl) cardEl.classList.remove('fly-keep', 'fly-skip'); UI.toast(err.message, 'error'); });
       }
       function back() {
         if (busyNow || !done.length) return;
-        var last = done.pop(); i--;
+        var last = done.pop(); i--; RS.taste.forget(P, last.c);
         if (!last.keep) { card(); return; }
         busyNow = true;
         RS.db.saveClip(last.c.id, { status: 'draft' }).then(function (nc) { Object.assign(last.c, nc); busyNow = false; card(); }, function (err) { busyNow = false; UI.toast(err.message, 'error'); });
@@ -635,7 +592,7 @@
         busyNow = true;
         RS.db.saveClip(c.id, { start: +s.toFixed(2), end: +e.toFixed(2) }).then(function (nc) {
           busyNow = false; Object.assign(c, nc);
-          plan = RS.plan(c, words(), A);
+          plan = RS.plan(c, words(), A, tr());
           root.querySelector('[data-rv-s]').textContent = RS.fmt(c.start); root.querySelector('[data-rv-e]').textContent = RS.fmt(c.end);
           if (player) { player.pause(); RS.seek(M.el, k === 's' ? plan.segs[0][0] : Math.max(plan.segs[0][0], c.end - 2.5)).then(function () { if (player) player.play(); }); }
         }, function (err) { busyNow = false; UI.toast(err.message, 'error'); });
@@ -686,11 +643,11 @@
       popMenu(btn, [
         { icon: 'play', label: 'Play it here', go: function () { select(c.id, true); } },
         { icon: 'check', label: c.status === 'ready' ? 'Back to draft' : 'Mark ready', go: function () {
-          RS.db.saveClip(c.id, { status: c.status === 'ready' ? 'draft' : 'ready' }).then(function (nc) { Object.assign(c, nc); draw(); }); } },
+          RS.db.saveClip(c.id, { status: c.status === 'ready' ? 'draft' : 'ready' }).then(function (nc) { Object.assign(c, nc); if (c.status === 'ready') RS.taste.note(P, c, true, words()); draw(); }); } },
         { icon: 'copy', label: 'Duplicate', go: function () { RS.db.duplicateClip(c.id).then(function (r) { P.clips = r.clips; draw(); UI.toast('Duplicated', 'ok'); }); } },
         { icon: 'trash', label: 'Delete clip', danger: true, go: function () {
           UI.confirm({ title: 'Delete "' + c.title + '"?', text: 'The clip and its edits are removed. Your video isn\'t touched.', ok: 'Delete', danger: true }).then(function (yes) {
-            if (yes) RS.db.deleteClip(c.id).then(function () { P.clips = P.clips.filter(function (x) { return x.id !== c.id; }); draw(); });
+            if (yes) RS.db.deleteClip(c.id).then(function () { if (c.source === 'auto' && c.status === 'draft') RS.taste.note(P, c, false, words()); P.clips = P.clips.filter(function (x) { return x.id !== c.id; }); draw(); });
           }); } }
       ]);
     }
@@ -700,13 +657,17 @@
         { icon: 'type', label: 'Pick from words', go: wordsModal },
         { icon: 'list', label: 'Chapters → clips', go: chaptersModal },
         { icon: 'eye', label: 'Review drafts', go: reviewDeck },
+        { icon: 'user', label: 'Follow the speaker everywhere', go: function () { if (M) RS.followAll({ P: P, M: M, A: A, done: draw }); else UI.toast('Choose the video first.'); } },
+        { icon: 'book', label: 'Episode kit', go: kit },
+        { icon: 'folder', label: P.show ? 'Change the show' : 'Put in a show', go: function () { RS.showModal(P, draw); } },
         { icon: 'trash', label: 'Delete project', danger: true, go: function () {
           UI.confirm({ title: 'Delete this project?', text: 'All its clips and edits are deleted, and the copy of the video kept in this browser. Your original file isn\'t touched.', ok: 'Delete', danger: true })
-            .then(function (yes) { if (yes) RS.db.deleteProject(pid).then(function () { RS.media.forget(pid); UI.toast('Project deleted'); UI.go('home'); }); });
+            .then(function (yes) { if (yes) RS.db.deleteProject(pid).then(function () { RS.media.forget(pid, P.clips); UI.toast('Project deleted'); UI.go('home'); }); });
         } }
       ]);
     }
 
+    function kit() { RS.kitModal({ P: P, M: M, A: A, words: words, captions: captionsModal, exportReels: exportList }); }
     /* ---------- export all */
     function exportAll(only) {
       var list = Array.isArray(only) ? only : P.clips.filter(function (c) { return c.status !== 'exported'; });
@@ -714,7 +675,9 @@
       if (list.length === 1) { exportList(list); return; }
       RS.gate('Batch export', true, function () { exportList(list); });
     }
-    function exportList(list) {
+    /* `collect`: hand the finished files over (the episode kit's .zip) instead of downloading them one by one. */
+    function exportList(list, collect) {
+      var files = [];
       var signal = { aborted: false };
       var m = UI.modal('<h2>Export ' + UI.plural(list.length, 'reel') + '</h2><p class="muted">Made on your device, picture by picture. A slow computer takes longer; the reels come out the same. Keep this tab open.</p>' +
         '<label class="ui-field"><span>Quality</span><select data-q><option value="1080">Full HD (1080p)</option><option value="720">Faster (720p)</option></select></label>' +
@@ -729,17 +692,18 @@
         var i = 0, made = 0, badges = [];
         (function next() {
           if (i >= list.length || signal.aborted) {
-            if (!signal.aborted) { UI.toast('Exported ' + UI.plural(made, 'reel') + '!', 'ok'); RS.confetti(); RS.badgeToast(badges); m.close(); }
-            draw(); return;
+            if (signal.aborted) { draw(); return; }
+            (collect && files.length ? collect(files) : Promise.resolve()).then(function () { UI.toast('Exported ' + UI.plural(made, 'reel') + '!', 'ok'); RS.confetti(); RS.badgeToast(badges); m.close(); }, function (e) { UI.toast(e.message, 'error'); }).then(draw); return;
           }
           var c = list[i], row = el.querySelector('[data-q-i="' + i + '"]');
           row.classList.add('on'); row.querySelector('[data-q-st]').textContent = 'working…';
-          var plan = RS.plan(c, words(), A);
+          var plan = RS.plan(c, words(), A, tr());
           RS.exportClip(M, plan, { quality: q, signal: signal, onProgress: function (f, canvas) {
             el.querySelector('[data-bar]').style.width = Math.round(f * 100) + '%';
             var r = 300 / canvas.height; cv.width = Math.round(canvas.width * r); cv.height = 300; cv.getContext('2d').drawImage(canvas, 0, 0, cv.width, cv.height);
           } }).then(function (out) {
-            RS.download(out.blob, RS.slug(c.title) + '.' + out.ext);
+            if (collect) files.push({ name: 'reels/' + (i + 1) + '-' + RS.slug(c.title) + '.' + out.ext, blob: out.blob }); else RS.download(out.blob, RS.slug(c.title) + '.' + out.ext);
+            RS.taste.note(P, c, true, words());
             row.querySelector('[data-q-st]').textContent = '✓ done';
             made++;
             return RS.db.logExport(c.id, { seconds: out.seconds, format: out.ext }).then(function (r) { Object.assign(c, r.clip); badges = badges.concat(r.new_badges || []); });
@@ -766,6 +730,7 @@
       if (t.closest('[data-captions]')) { captionsModal(); return; }
       if (t.closest('[data-export-all]')) { exportAll(); return; }
       if (t.closest('[data-find-go]')) { runFind().catch(function (err) { UI.toast(err.message, 'error'); }); return; }
+      if (t.closest('[data-taste]')) { RS.tasteModal(P, draw); return; }
       if (t.closest('[data-pmore]')) { e.stopPropagation(); projectMenu(t.closest('[data-pmore]')); return; }
       var set = t.closest('[data-set]');
       if (set) {
@@ -807,9 +772,9 @@
         if (+P.settings.count) settings.count = +P.settings.count;
         if (P.settings.vibe) settings.vibe = P.settings.vibe;
       }
-      return RS.media.restore(P).catch(function () { return null; });
-    }).then(function (m) {
-      M = m;
+      return Promise.all([RS.media.restore(P).catch(function () { return null; }), RS.useKit(P)]);
+    }).then(function (x) {
+      M = x[0];
       return M ? RS.loadAnalysis(pid) : null;
     }).then(function (a) {
       A = a;
@@ -849,13 +814,13 @@
       if (!ctMemo || ctMemo.all !== all || ctMemo.n !== all.length || ctMemo.key !== key || ctMemo.a !== A) ctMemo = { all: all, n: all.length, key: key, a: A, list: all.concat(RS.strays(all, A, C.start, C.end)).sort(function (x, y) { return x[0] - y[0]; }) };
       return ctMemo.list;
     }
-    var P, C, st, M, A, plan, player, tab = lastTab, dead = false, postSeed = 0, exporting = false, selId = null, boxes = [], wallFrames = null;
+    var P, C, st, M, A, plan, player, tab = lastTab, dead = false, postSeed = 0, exporting = false, selId = null, boxes = [], wallFrames = null, X = null, trial = null;
     view.innerHTML = '<div class="ui-wrap"><div class="ui-skel" style="height:56px;margin-bottom:16px"></div><div class="ui-skel" style="height:520px"></div></div>';
     function words() { return P.transcript && P.transcript.words || []; }
+    function dress(pl) { pl.pipSrc = st.layout === 'pip' ? pipVid() : null; pl.wall = st.wall ? wallFrames : null; return pl; }
     function replan() {
-      plan = RS.plan(C, words(), A);
-      plan.pipSrc = st.layout === 'pip' ? pipVid() : null;
-      plan.wall = st.wall ? wallFrames : null;
+      if (M && st.follow) RS.follow.refresh(C.id, st, M);
+      plan = dress(RS.plan(C, words(), A, P.transcript && P.transcript.tr));
       // layers pinned to a word: keep their start in step with where that word now lands in the reel
       (st.layers || []).forEach(function (L) {
         if (L.at == null || L.all) return;
@@ -915,7 +880,13 @@
       L.at = +(+at).toFixed(3); L.word = String(word || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').slice(0, 40); L.all = false;
       L.s = +s0.toFixed(2); L.e = +(s0 + len).toFixed(2);
     }
-    function nowOut() { return M && plan ? RS.srcToOut(plan, M.el.currentTime) : 0; }
+    function nowOut() { return player ? player.now() : 0; }
+    /* Play another version of the reel for a moment (an opening line to try, a join as it was), then back to the real one. */
+    function retry(pl, a, b) {
+      if (!player) return;
+      player.pause(); trial = { plan: dress(pl), on: false };
+      player.playOut(a, b).then(function () { if (trial) trial.on = true; });
+    }
     function select(id) {
       selId = id; if (player) { player.opt.selected = id; player.draw(); }
       var L = selLayer();
@@ -1067,7 +1038,7 @@
         '<button class="ui-btn" data-board title="Storyboard: every line and what\'s on screen">' + UI.icon('list') + '<span class="ce-hide-sm">Storyboard</span></button>' +
         '<button class="ui-btn primary" data-export' + (M ? '' : ' disabled') + '>' + UI.icon('download') + 'Export</button></div>' +
         '<div class="ce-grid"><div class="ce-left">' +
-        (M ? '<div class="ce-phone"><canvas data-cv></canvas><span class="ce-hint" data-hint>Drag to reframe · tap text to edit</span><div class="sz" data-sz aria-hidden="true" hidden><i class="sz-t"></i><i class="sz-b"><b>name, caption, sound</b></i><i class="sz-r">♥<br>💬<br>➤</i></div></div>' +
+        (M ? '<div class="ce-phone"><canvas data-cv></canvas><span class="ce-hint" data-hint>Drag to reframe · tap text to edit</span><div class="sz" data-sz aria-hidden="true" hidden><i class="sz-t"></i><i class="sz-b"><b>name, caption, sound</b></i><i class="sz-r">♥<br>💬<br>➤</i><i class="sz-l"></i></div></div>' +
           '<div class="sz-row" data-sz-row></div>' +
           '<div class="ce-trans"><button class="ui-btn icon" data-pp aria-label="Play or pause">' + UI.icon('play') + '</button>' +
           '<input type="range" data-scrub min="0" max="1000" value="0" aria-label="Position"><span class="t" data-t>0:00 / 0:00</span></div>' +
@@ -1094,6 +1065,7 @@
     function color(k, label) { return '<label>' + esc(label) + '<input type="color" data-k="' + k + '" value="' + esc(st[k]) + '"></label>'; }
     function field(k, label, ph, max) { return '<label class="ui-field"><span>' + esc(label) + '</span><input type="text" data-k="' + k + '" value="' + esc(st[k] || '') + '" placeholder="' + esc(ph || '') + '" maxlength="' + (max || 60) + '"></label>'; }
     var pct = function (v) { return Math.round(v * 100) + '%'; }, times = function (v) { return (+v).toFixed(2).replace(/0$/, '') + '×'; };
+    function following() { return st.follow && st.layout !== 'split'; }
     var PANELS = {
       look: function () {
         return '<div class="ce-sec"><h4>Looks</h4><div class="ce-looks">' + RS.LOOKS.map(function (l) {
@@ -1103,8 +1075,8 @@
           '<div class="ce-sec"><h4>Shape</h4>' + chips('aspect', [['9:16', '9:16 Reels · TikTok · Shorts'], ['4:5', '4:5 Feed'], ['1:1', '1:1 Square'], ['16:9', '16:9 Wide']]) + '</div>' +
           '<div class="ce-sec"><h4>Layout</h4><div class="ce-layouts">' + [['fill', 'Fill'], ['fit', 'Fit + blur'], ['framed', 'Framed'], ['split', 'Split'], ['pip', 'Corner card']].map(function (l) {
             return '<button type="button" class="ce-layout' + (st.layout === l[0] ? ' on' : '') + '" data-layout data-v="' + l[0] + '"><i></i>' + l[1] + '</button>'; }).join('') + '</div></div>' +
-          '<div class="ce-sec"><h4>' + (st.layout === 'split' ? 'Top half' : 'Framing') + '</h4><div class="ce-two">' +
-          RS.rangeHtml('zoom', 'Zoom', st.zoom, 1, 3, 0.01, times) + RS.rangeHtml('fx', 'Left ↔ right', st.fx, 0, 1, 0.01, pct) + RS.rangeHtml('fy', 'Up ↕ down', st.fy, 0, 1, 0.01, pct) +
+          '<div class="ce-sec"><h4>' + (st.layout === 'split' ? 'Top half' : 'Framing') + '</h4>' + X.follow() + '<div class="ce-two">' +
+          RS.rangeHtml('zoom', 'Zoom', st.zoom, 1, 3, 0.01, times) + (following() ? '' : RS.rangeHtml('fx', 'Left ↔ right', st.fx, 0, 1, 0.01, pct) + RS.rangeHtml('fy', 'Up ↕ down', st.fy, 0, 1, 0.01, pct)) +
           (st.layout === 'split' ? RS.rangeHtml('split', 'Top size', st.split, 0.3, 0.7, 0.01, pct) : '') + '</div>' +
           '<p class="ui-hint">Tip: drag the preview to move the picture, scroll or pinch to zoom.</p></div>' +
           (st.layout === 'split' ? '<div class="ce-sec"><h4>Bottom half</h4><div class="ce-two">' + RS.rangeHtml('zoom2', 'Zoom', st.zoom2, 1, 3, 0.01, times) +
@@ -1140,13 +1112,13 @@
           '<button type="button" class="ui-btn sm" data-ct-play' + (M ? '' : ' disabled') + '>' + UI.icon('play') + 'Play the cut</button>' +
           (nCut ? '<button type="button" class="ui-btn sm ghost" data-ct-undo>' + UI.icon('refresh') + 'Bring everything back</button>' : '') + '</div>' +
           (nStray ? '<p class="ct-stray-note"><span class="ct-w stray" aria-hidden="true">' + STRAY + '</span> A sound with no word under it: an um the captions left out, a breath or a laugh. Tap it to cut it.</p>' : '') +
-          '<div class="ct-text" data-ct-text>' + body + '</div></div>' +
+          '<div class="ct-text" data-ct-text>' + body + '</div></div>' + X.joins() + X.hook() +
           '<div class="ce-sec">' + RS.switchHtml('seam', 'Hide the cuts with a small zoom', st.seam, 'Every other part sits a touch closer, like a second camera.') + '</div>' +
           '<p class="ui-hint" style="margin:0">Long pauses have their own switch: <b>Cut the silences</b> in Sound. If a cut lands beside the word, write the captions again: they now time each word to the voice.</p>';
       },
       captions: function () {
         var cues = RS.cues(words(), C.start, C.end, 8);
-        return '<div class="ce-sec">' + RS.switchHtml('captions', 'Show captions', st.captions, 'Word-by-word, animated. Most people watch on mute!') + '</div>' +
+        return '<div class="ce-sec">' + RS.switchHtml('captions', 'Show captions', st.captions, 'Word-by-word, animated. Most people watch on mute!') + '</div>' + X.langs() +
           (!cues.length ? '<div class="ce-callout"><p>No caption words in this clip yet.</p><div class="ui-row">' +
             '<button class="ui-btn sm primary" data-tx' + (M ? '' : ' disabled') + '>' + UI.icon('wand') + 'Write them on this device</button>' +
             '<label class="ui-btn sm">' + UI.icon('upload') + 'Import .srt / .vtt<input type="file" accept=".srt,.vtt" data-subs hidden></label>' +
@@ -1162,7 +1134,7 @@
           (cues.length ? '<div class="ce-sec"><h4>Pop something on a word</h4><div class="ce-words">' + RS.wordsIn(words(), C.start, C.end).slice(0, 200).map(function (w) {
             return '<button type="button" class="ce-word" data-wordpop="' + w[0] + '" data-wtext="' + esc(w[2]) + '">' + esc(w[2]) + '</button>'; }).join('') + '</div>' +
             '<p class="ui-hint">Tap a word to drop an emoji, a title, a tool label or a prompt bar exactly when it\'s said. Or plan the whole clip in the <button type="button" class="ui-btn sm ghost" data-board>' + UI.icon('list') + 'Storyboard</button></p></div>' : '') +
-          (cues.length ? '<div class="ce-sec"><h4>Edit the words</h4><div class="ce-cues" data-cues>' + cues.map(function (c, i) {
+          (cues.length ? '<div class="ce-sec"><h4>Edit the words' + (plan.lang ? ' as spoken' : '') + '</h4><div class="ce-cues" data-cues>' + cues.map(function (c, i) {
             return '<div class="ce-cue" data-cue="' + i + '" data-s="' + c.s + '" data-e="' + c.e + '"><button type="button" class="t" data-cue-seek>' + RS.fmt(c.s - C.start, true) + '</button>' +
               '<input type="text" value="' + esc(c.text) + '" data-cue-text maxlength="200" aria-label="Caption line"><span class="ce-cue-n"><button type="button" data-cue-shift="-0.1" aria-label="Show this line a tenth of a second earlier" title="0.1 s earlier">‹</button><button type="button" data-cue-shift="0.1" aria-label="Show this line a tenth of a second later" title="0.1 s later">›</button></span><button type="button" class="ui-btn sm ghost icon" data-cue-del aria-label="Delete line">' + UI.icon('x') + '</button></div>'; }).join('') + '</div>' +
             '<div class="ui-row" style="margin-top:10px"><button class="ui-btn sm" data-cue-add>' + UI.icon('plus') + 'Add a line at the playhead</button></div>' +
@@ -1242,6 +1214,7 @@
           '<p class="muted small">' + plan.outDur.toFixed(1) + 's · ' + RS.dims(st.aspect, st.quality).join('×') + ' · ' + (RS.exportExt() === 'mp4' ? 'MP4' : 'WebM') + '. Every picture is made on your device, so the length is exact even on a slow computer.</p>' +
           '<div class="ui-row">' + chips('quality', [['1080', 'Full HD'], ['720', 'Faster 720p']]) + '</div>' +
           RS.switchHtml('srt', 'Also download a captions file (.srt)', !!RS.wantSrt) +
+          (plan.lang ? '<p class="ui-hint">Captions in ' + esc(RS.tr.name(plan.lang)) + ': ' + X.note(plan.lang).toLowerCase() + '.</p>' : '') +
           '<button class="ui-btn primary lg block" data-export style="margin-top:8px"' + (M && RS.canExport() ? '' : ' disabled') + '>' + UI.icon('download') + 'Export reel</button>' +
           (RS.canExport() ? '' : '<p class="ui-hint">This browser can\'t record video. Try Chrome, Edge or Safari on a computer.</p>') + '</div>';
       }
@@ -1249,6 +1222,7 @@
     function drawPanel() {
       var panel = view.querySelector('[data-panel]'); if (!panel) return;
       panel.innerHTML = PANELS[tab]();
+      if (tab === 'look') X.after();
       if (tab === 'look') panel.querySelectorAll('[data-look-cv]').forEach(function (cv) {
         var l = RS.lookByKey(cv.getAttribute('data-look-cv'));
         RS.stylePreview(cv, RS.applyLook(Object.assign({}, st, { aspect: '9:16', hook: '' }), l.style, l.key), { width: 120, hook: '' });
@@ -1279,7 +1253,8 @@
       var maxCss = Math.min(380, Math.min(view.querySelector('.ce-left').clientWidth, document.documentElement.clientWidth - 32) - 26);
       cv.style.width = Math.min(maxCss, cv.width * (st.aspect === '9:16' ? 1 : 0.9)) + 'px';
       if (player) player.destroy();
-      player = RS.Player(cv, M, function () { return plan; }, function (o, D, playing) {
+      player = RS.Player(cv, M, function () { return trial ? trial.plan : plan; }, function (o, D, playing) {
+        if (trial && trial.on && !playing) { trial = null; setTimeout(function () { if (!dead && player) player.draw(); }, 0); }
         var sc = view.querySelector('[data-scrub]'), t = view.querySelector('[data-t]'), pp = view.querySelector('[data-pp]');
         if (sc && !sc.matches(':active')) sc.value = Math.round(o / Math.max(0.01, D) * 1000);
         if (t) t.textContent = RS.fmt(o) + ' / ' + RS.fmt(D);
@@ -1331,7 +1306,7 @@
         }
         if (selId) { selId = null; player.opt.selected = null; player.draw(); drawPanel(); start = { deselect: true, moved: false }; return; }
         var reg = region(e);
-        start = { x: e.clientX, y: e.clientY, fx: st['fx' + reg], fy: st['fy' + reg], reg: reg, moved: false, zoom: st['zoom' + reg] };
+        start = { x: e.clientX, y: e.clientY, fx: st['fx' + reg], fy: st['fy' + reg], reg: reg, moved: false, zoom: st['zoom' + reg], cam: !reg && following() ? X.dragFrom() : null };
       });
       cv.addEventListener('pointermove', function (e) {
         if (!start || !pts[e.pointerId]) return;
@@ -1369,6 +1344,7 @@
         if (st.layout === 'fit' || st.layout === 'framed') { W = st.layout === 'framed' ? 0.88 : 1; H = W * sh / sw; }
         if (st.layout === 'pip' && start.reg) { var pr2 = RS.pipRect(st, cv.width, cv.height), pv = pipVid(); W = pr2.w / cv.width; H = pr2.h / cv.width; if (pv && pv.videoWidth) { sw = pv.videoWidth; sh = pv.videoHeight; } }
         var z = st['zoom' + start.reg], sc = Math.max(W / sw, H / sh) * z, ox = sw * sc - W, oy = sh * sc - H;
+        if (!start.reg && following()) { if (start.cam) X.drag(start.cam, dx * W / (sw * sc), dy * (r.height / r.width) / (sh * sc)); return; }
         var nfx = ox > 0.001 ? RS.clamp(start.fx - dx / ox, 0, 1) : st['fx' + start.reg], nfy = oy > 0.001 ? RS.clamp(start.fy - dy * (r.height / r.width) / oy, 0, 1) : st['fy' + start.reg];
         st['fx' + start.reg] = +nfx.toFixed(3); set('fy' + start.reg, +nfy.toFixed(3));
       });
@@ -1379,7 +1355,7 @@
           return;
         }
         if (start && !start.moved && !Object.keys(pts).length) player.toggle();
-        if (start && start.moved && tab === 'look') syncPanelInputs();
+        if (start && start.moved && start.cam) drawPanel(); else if (start && start.moved && tab === 'look') syncPanelInputs();
         if (!Object.keys(pts).length) start = null;
       }
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -1436,7 +1412,8 @@
         for (var x = 0; x < W; x += 2 * dpr) { var lv = RS.levelAt(A, w[0] + x / W * span); var bh = Math.max(dpr, lv * (H - 10 * dpr)); g.fillRect(x, (H - bh) / 2, 1.4 * dpr, bh); }
       }
       g.fillStyle = 'rgba(255,61,139,.22)'; g.fillRect(X(C.start), 0, X(C.end) - X(C.start), H);
-      if (plan && plan.segs.length > 1) { g.fillStyle = 'rgba(26,16,51,.35)'; for (var i = 1; i < plan.segs.length; i++) g.fillRect(X(plan.segs[i - 1][1]), 0, X(plan.segs[i][0]) - X(plan.segs[i - 1][1]), H); }
+      if (plan && plan.body.length > 1) { g.fillStyle = 'rgba(26,16,51,.35)'; for (var i = 1; i < plan.body.length; i++) g.fillRect(X(plan.body[i - 1][1]), 0, X(plan.body[i][0]) - X(plan.body[i - 1][1]), H); }
+      if (plan && plan.lead) { g.fillStyle = '#7B5CFF'; g.fillRect(X(plan.segs[0][0]), H - 5 * dpr, X(plan.segs[plan.lead - 1][1]) - X(plan.segs[0][0]), 5 * dpr); }
       g.strokeStyle = '#1A1033'; g.lineWidth = 3 * dpr; g.strokeRect(X(C.start), 1.5 * dpr, X(C.end) - X(C.start), H - 3 * dpr);
       [C.start, C.end].forEach(function (t) { g.fillStyle = '#C6F432'; g.fillRect(X(t) - 6 * dpr, 0, 12 * dpr, H); g.strokeRect(X(t) - 6 * dpr, 1.5 * dpr, 12 * dpr, H - 3 * dpr); });
       if (M) { var px = X(M.el.currentTime); g.fillStyle = '#FF3D8B'; g.fillRect(px - 1.5 * dpr, 0, 3 * dpr, H); }
@@ -1454,11 +1431,16 @@
     var szKey = '';
     function drawSafe(force) {
       var row = view.querySelector('[data-sz-row]'), box = view.querySelector('[data-sz]'); if (!row) return;
-      var on = !!UI.store.get('rs-safe', false), tall = st.aspect === '9:16', bad = RS.safeIssues(st), key = [on, tall, bad.map(function (b) { return b.txt; })].join('|');
+      var on = !!UI.store.get('rs-safe', false), tall = st.aspect === '9:16', bad = RS.safeIssues(st), key = [on, tall, RS.SAFE.app().k, bad.map(function (b) { return b.txt; })].join('|');
       if (key === szKey && !force) return; szKey = key;
       box.hidden = !on || !tall; row.hidden = !tall;
-      row.innerHTML = '<button type="button" class="rs-chip' + (on ? ' on' : '') + '" data-safe aria-pressed="' + on + '">' + UI.icon('eye') + 'Show what the apps cover</button>' +
-        (bad.length ? '<span class="sz-warn">' + esc(bad.map(function (b) { return b.txt; }).join(', ')) + (bad.length > 1 || /s$|texts$/.test(bad[0].txt) ? ' sit' : ' sits') + ' under the apps\' buttons.</span><button type="button" class="ui-btn sm" data-safe-fix>Move it clear</button>' : on ? '<span class="small muted">All clear. The edges are approximate: each app moves its buttons now and then.</span>' : '');
+      var app = RS.SAFE.app(), pc = function (v, of) { return (v / of * 100).toFixed(2) + '%'; };
+      box.querySelector('.sz-t').style.height = pc(app.top, 1920); box.querySelector('.sz-b').style.height = pc(app.bottom, 1920);
+      box.querySelector('.sz-r').style.width = pc(app.right, 1080); box.querySelector('.sz-l').style.width = pc(app.left, 1080);
+      box.querySelector('.sz-r').style.bottom = box.querySelector('.sz-l').style.bottom = pc(app.bottom, 1920); box.querySelector('.sz-l').style.top = pc(app.top, 1920);
+      row.innerHTML = '<button type="button" class="rs-chip' + (on ? ' on' : '') + '" data-safe aria-pressed="' + on + '">' + UI.icon('eye') + 'Show what the apps cover</button>' + (on ? '<span class="rs-chips" role="group" aria-label="App">' + RS.SAFE.apps.map(function (a) { return '<button type="button" class="rs-chip' + (a.k === app.k ? ' on' : '') + '" aria-pressed="' + (a.k === app.k) + '" data-safe-app="' + a.k + '">' + a.name + '</button>'; }).join('') + '</span>' : '') +
+        (bad.length ? '<span class="sz-warn">' + esc(bad.map(function (b) { return b.txt; }).join(', ')) + (bad.length > 1 || /s$|texts$/.test(bad[0].txt) ? ' sit' : ' sits') + ' under the apps\' buttons.</span><button type="button" class="ui-btn sm" data-safe-fix>Move it clear</button>' : on ? '<span class="small muted">All clear.</span>' : '') +
+        (on ? '<span class="small muted sz-src">Approximate, checked ' + RS.SAFE.checked + '. The apps publish no fixed numbers for normal posts and move their buttons; ads need more room. ' + RS.SAFE.sources.map(function (x) { return '<a href="' + x[1] + '" target="_blank" rel="noopener">' + x[0] + '</a>'; }).join(', ') + '</span>' : '');
     }
     /* Cut or bring back words (indexes into the project's transcript). cut: true, false or null (toggle by the first). */
     function cutWords(ids, cut) {
@@ -1475,7 +1457,7 @@
     function shiftCaptions(s, e, d) {
       var r = RS.shiftWords(words(), s, e, d);
       if (!r.d) { UI.toast('No room: the next line is right there.'); return; }
-      P.transcript = { source: (P.transcript && P.transcript.source) || 'manual', words: r.words };
+      P.transcript = RS.withWords(P.transcript, r.words);
       var box = view.querySelector('[data-cues]'), top = box ? box.scrollTop : 0;
       replan(); drawPanel(); box = view.querySelector('[data-cues]'); if (box) box.scrollTop = top;
       if (player) player.draw(); saveWordsSoon();
@@ -1515,7 +1497,7 @@
       var s = +el.getAttribute('data-s'), e = +el.getAttribute('data-e');
       var keep = words().filter(function (w) { return w[0] < s - 0.001 || w[0] >= e - 0.001; });
       var fresh = RS.spread(text, s, Math.max(s + 0.3, e - 0.05));
-      P.transcript = { source: (P.transcript && P.transcript.source) || 'manual', words: keep.concat(fresh).sort(function (a, b) { return a[0] - b[0]; }) };
+      P.transcript = RS.withWords(P.transcript, keep.concat(fresh).sort(function (a, b) { return a[0] - b[0]; }));
       replan(); player && player.draw(); saveWordsSoon();
     }
     function cueAdd() {
@@ -1523,7 +1505,7 @@
       var after = words().filter(function (w) { return w[0] > t + 0.05; })[0], e = Math.min(C.end, after ? after[0] - 0.02 : t + 2.2, t + 2.2);
       if (e - t < 0.4) { UI.toast('There\'s already a line right here. Move the playhead to a quiet spot.', 'error'); return; }
       var fresh = RS.spread('New caption', t, e);
-      P.transcript = { source: (P.transcript && P.transcript.source) || 'manual', words: words().concat(fresh).sort(function (a, b) { return a[0] - b[0]; }) };
+      P.transcript = RS.withWords(P.transcript, words().concat(fresh).sort(function (a, b) { return a[0] - b[0]; }));
       if (!st.captions) st.captions = true;
       replan(); drawPanel(); player && player.draw(); saveWordsSoon(); saveSoon();
       var inp = view.querySelectorAll('[data-cue-text]'); inp.forEach(function (x) { if (x.value === 'New caption') { x.focus(); x.select(); } });
@@ -1532,8 +1514,9 @@
       var run = view.querySelector('[data-tx-run]'), bar = view.querySelector('[data-tx-bar]'), msg = view.querySelector('[data-tx-msg]');
       run.hidden = false; btn.disabled = true;
       var ranges = [[C.start, C.end]];
-      RS.transcribe(M, ranges, 'en', function (f, t) { bar.style.width = Math.round(f * 100) + '%'; msg.textContent = t; }).then(function (ws) {
-        P.transcript = { source: 'whisper', words: RS.applyFixes(RS.mergeWords(words(), ws, ranges)).words };
+      var lang = (P.transcript && P.transcript.lang) || UI.store.get('rs-spoken', 'en');
+      RS.transcribe(M, ranges, lang, function (f, t) { bar.style.width = Math.round(f * 100) + '%'; msg.textContent = t; }).then(function (ws) {
+        P.transcript = RS.withWords(P.transcript, RS.applyNames(RS.mergeWords(words(), ws, ranges), RS.names.of(P)).words, 'whisper'); P.transcript.lang = lang;
         return RS.db.updateProject(pid, { transcript: P.transcript }).then(function () { replan(); drawPanel(); player && player.draw(); UI.toast('Captions ready!', 'ok'); });
       }).catch(function (e) { run.hidden = true; btn.disabled = false; UI.toast(e.message, 'error'); });
     }
@@ -1671,6 +1654,12 @@
         RS.lastExport = out;
         RS.download(out.blob, name);
         if (RS.wantSrt && words().length) RS.download(new Blob([RS.srt(plan, words())], { type: 'text/plain' }), RS.slug(C.title) + '.srt');
+        if (RS.wantSrt && P.transcript.tr) Object.keys(P.transcript.tr).concat('').forEach(function (k) {
+          if (k === (plan.lang || '')) return;
+          var pl = RS.plan(Object.assign({}, C, { style: Object.assign({}, st, { capLang: k, captions: true }) }), words(), A, P.transcript.tr);
+          RS.download(new Blob([RS.srt(pl, words())], { type: 'text/plain' }), RS.slug(C.title) + '.' + (k || 'spoken') + '.srt');
+        });
+        RS.taste.note(P, C, true, words());
         var url = URL.createObjectURL(out.blob), post = C.post && C.post.caption ? C.post : RS.postCopy(C, words(), RS.kit, postSeed);
         var file = new File([out.blob], name, { type: out.blob.type });
         var canShare = navigator.canShare && navigator.canShare({ files: [file] });
@@ -1682,10 +1671,10 @@
           (canShare ? '<button class="ui-btn lime" data-share-file>' + UI.icon('share') + 'Share</button>' : '') +
           '<button class="ui-btn" data-copy-post>' + UI.icon('copy') + 'Copy caption</button>' +
           (next ? '<a class="ui-btn primary" href="#clip/' + esc(pid) + '/' + esc(next.id) + '" data-go="clip/' + esc(pid) + '/' + esc(next.id) + '" data-close>Next clip ' + UI.icon('arrow') + '</a>' : '') + '</div>' +
-          '<div class="rcpt"><dl><div><dt>Your video</dt><dd>' + RS.size(M.size) + ', read on this device</dd></div><div><dt>Video uploaded</dt><dd>0 bytes</dd></div><div><dt>Credits used</dt><dd>none</dd></div></dl>' +
+          '<div class="rcpt"><dl><div><dt>Your video</dt><dd>' + RS.size(M.size) + ', read on this device</dd></div><div><dt>Media sent since you opened this page</dt><dd><button type="button" class="nt-link" data-net>' + RSNET.kb(RSNET.media) + ', see the count</button></dd></div><div><dt>Credits used</dt><dd>none</dd></div></dl>' +
           '<div class="ui-row"><button type="button" class="ui-btn sm" data-receipt>' + UI.icon('image') + 'Save the privacy receipt</button><a class="ui-btn sm lime" href="#plan" data-go="plan" data-close>' + UI.icon('calendar') + 'Plan when to post it</a></div></div></div>';
         el.querySelector('[data-receipt]').onclick = function (ev) {
-          UI.busy(ev.currentTarget, RS.receipt({ rows: [['Source video', RS.size(M.size)], ['Read on', 'this device'], ['Finished reel', out.seconds + ' s, ' + RS.size(out.blob.size)], ['Credits used', '0'], ['Watermark', 'none'], ['Video uploaded', 'none']] }).then(function (cv2) {
+          UI.busy(ev.currentTarget, RS.receipt({ rows: [['Source video', RS.size(M.size)], ['Read on', 'this device'], ['Finished reel', out.seconds + ' s, ' + RS.size(out.blob.size)], ['Credits used', '0'], ['Watermark', 'none'], ['Video uploaded', RSNET.media ? RSNET.kb(RSNET.media) : 'none']], sent: RSNET.media }).then(function (cv2) {
             return new Promise(function (ok, no) { cv2.toBlob(function (bl) { bl ? ok(bl) : no(new Error('The picture couldn\'t be made.')); }, 'image/png'); });
           }).then(function (bl) { RS.download(bl, 'privacy-receipt.png'); }));
         };
@@ -1715,6 +1704,7 @@
     /* ---------- events */
     view.addEventListener('click', function (e) {
       var t = e.target, b;
+      if (X && X.click(t)) return;
       if ((b = t.closest('[data-tab]'))) {
         var nt = b.getAttribute('data-tab');
         if (selId && nt !== 'text' && nt !== 'stickers') { selId = null; if (player) { player.opt.selected = null; player.draw(); } }
@@ -1808,6 +1798,7 @@
       if ((b = t.closest('[data-cue-shift]'))) { var cs = b.closest('[data-cue]'); shiftCaptions(+cs.getAttribute('data-s'), +cs.getAttribute('data-e'), +b.getAttribute('data-cue-shift')); return; }
       if ((b = t.closest('[data-shift-all]'))) { shiftCaptions(C.start, C.end, +b.getAttribute('data-shift-all')); return; }
       if (t.closest('[data-finish]')) { var fs = RS.finishSentence(words(), C.start, C.end, P.duration); if (fs) { setRange(fs.start, fs.end); if (player) RS.seek(M.el, Math.max(C.start, C.end - 3)).then(player.draw); } return; }
+      if ((b = t.closest('[data-safe-app]'))) { UI.store.set('rs-safe-app', b.getAttribute('data-safe-app')); drawSafe(true); return; }
       if (t.closest('[data-safe]')) { UI.store.set('rs-safe', !UI.store.get('rs-safe', false)); drawSafe(true); return; }
       if (t.closest('[data-safe-fix]')) { RS.makeSafe(st); set('layers', st.layers, true); drawSafe(true); return; }
       if (t.closest('[data-cue-add]')) { cueAdd(); return; }
@@ -1851,6 +1842,7 @@
     });
     view.addEventListener('change', function (e) {
       var t = e.target, k = t.getAttribute('data-k');
+      if (X && X.change(t)) return;
       if (t.matches('[data-pipfile]')) { var pf = t.files[0]; if (pf) setPipFile(pf); return; }
       if (t.matches('[data-music]')) { var f = t.files[0]; if (f) { RS.musicFiles[C.id] = f; player && player.setMusic(f); set('musicName', f.name.slice(0, 80), true); } return; }
       if (t.matches('[data-subs]')) {
@@ -1858,7 +1850,7 @@
         sf.text().then(function (txt) {
           var ws = RS.parseSubs(txt);
           if (!ws.length) { UI.toast('No captions found in that file.', 'error'); return; }
-          P.transcript = { source: 'srt', words: ws };
+          P.transcript = RS.withWords(P.transcript, RS.applyNames(ws, RS.names.of(P)).words, 'srt');
           return RS.db.updateProject(pid, { transcript: P.transcript }).then(function () { replan(); drawPanel(); player && player.draw(); UI.toast('Imported captions for the whole video', 'ok'); });
         });
         return;
@@ -1891,18 +1883,20 @@
       P = p; C = P.clips.filter(function (c) { return c.id === cid; })[0];
       if (!C) throw Object.assign(new Error('That clip isn\'t here any more.'), { uiApi: true });
       st = RS.fullStyle(C.style); C.style = st;
-      if (!RS.kit || !Object.keys(RS.kit).length) RS.db.brand().then(function (b) { RS.kit = b.kit || {}; }).catch(function () {});
-      return RS.media.restore(P).catch(function () { return null; });
-    }).then(function (m) {
-      M = m;
+      return Promise.all([RS.media.restore(P).catch(function () { return null; }), RS.useKit(P)]);
+    }).then(function (x) {
+      M = x[0];
       return M ? RS.loadAnalysis(pid) : null;
     }).then(function (a) {
-      A = a; replan(); draw(); wireTrim();
+      A = a; replan();
+      X = RS.clipExtras({ P: P, C: C, M: M, A: function () { return A; }, st: function () { return st; }, plan: function () { return plan; }, player: function () { return player; }, words: words,
+        set: function (k, v, redraw) { set(k, v, redraw); drawTrim(); }, redraw: drawPanel, replan: replan, retry: retry, saveWords: function () { saveWordsSoon(); saveWordsSoon.flush(); } });
+      draw(); wireTrim();
       needPerson(false); loadWall();
       document.title = C.title + ' · ' + UI.config.name;
       RS._clipPage = { plan: function () { return plan; }, media: function () { return M; }, style: function () { return st; }, clip: function () { return C; },
         selected: function () { return selId; }, boxes: function () { return boxes; } };
     });
-    return { ready: ready, destroy: function () { dead = true; saveSoon.flush(); saveWordsSoon.flush(); if (player) player.destroy(); var pv = C && pipVid(); if (pv) pv.pause(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); } };
+    return { ready: ready, destroy: function () { dead = true; if (X) X.destroy(); saveSoon.flush(); saveWordsSoon.flush(); if (player) player.destroy(); var pv = C && pipVid(); if (pv) pv.pause(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); } };
   });
 })();

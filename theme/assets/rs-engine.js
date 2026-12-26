@@ -24,33 +24,50 @@
   };
   function font(name, size) { return (RS.FONT_CSS[name] || RS.FONT_CSS.Anton).replace('{s}', Math.round(size)); }
 
-  /* ------------------------------------------------------------------ plan: style + kept parts + captions */
-  RS.plan = function (clip, words, analysis) {
+  /* ------------------------------------------------------------------ plan: style + kept parts + captions
+     `lead`: how many of the first parts are the opening line (style.hookCut, a sentence from later in the clip that is
+     played first). The clip itself, `body`, follows whole: the sentence is heard again where it was said.
+     `tr`: the transcript's other languages (rs-show.js), used when style.capLang names one of them. */
+  RS.plan = function (clip, words, analysis, tr) {
     var st = RS.fullStyle(clip.style);
-    var segs = st.cutSilence ? RS.keepRanges(analysis, clip.start, clip.end, st.silence) : [[clip.start, clip.end]];
-    segs = RS.minusCuts(segs, st.cuts);
-    var srcLen = segs.reduce(function (a, s) { return a + s[1] - s[0]; }, 0);
-    var plan = { clip: clip, st: st, segs: segs, srcLen: srcLen, outDur: srcLen / st.speed, analysis: analysis,
-      cues: st.captions ? RS.cues(RS.keptWords(words, st.cuts), clip.start, clip.end, st.capWords) : [], joins: [] };
+    var body = st.cutSilence ? RS.keepRanges(analysis, clip.start, clip.end, st.silence) : [[clip.start, clip.end]];
+    body = RS.minusCuts(body, st.cuts);
+    var hk = st.hookCut, lead = hk && hk[0] >= clip.start - 0.01 && hk[1] <= clip.end + 0.01 ? RS.minusCuts([[hk[0], hk[1]]], st.cuts) : [];
+    var segs = lead.concat(body), len = function (list) { return list.reduce(function (a, s) { return a + s[1] - s[0]; }, 0); };
+    var srcLen = len(segs), other = st.captions && st.capLang && tr && RS.tr ? RS.tr.cues(tr[st.capLang], st.capLang, clip, st, body) : null;
+    var plan = { clip: clip, st: st, segs: segs, body: body, lead: lead.length, leadOut: len(lead) / st.speed, srcLen: srcLen, outDur: srcLen / st.speed, analysis: analysis,
+      cues: !st.captions ? [] : other || RS.cues(RS.keptWords(words, st.cuts), clip.start, clip.end, st.capWords), lang: other ? st.capLang : '', joins: [] };
     // where a cut transition plays: the jump cuts, and (if asked) the video's own scene changes
     var acc = 0, joins = [];
     segs.forEach(function (sg, i) { if (i) joins.push(acc / st.speed); acc += sg[1] - sg[0]; });
     if (st.transScenes && analysis && analysis.cuts) analysis.cuts.forEach(function (c) {
-      if (c > clip.start + 0.3 && c < clip.end - 0.3 && segs.some(function (sg) { return c > sg[0] + 0.1 && c < sg[1] - 0.1; })) joins.push(RS.srcToOut(plan, c));
+      if (c > clip.start + 0.3 && c < clip.end - 0.3 && body.some(function (sg) { return c > sg[0] + 0.1 && c < sg[1] - 0.1; })) joins.push(RS.srcToOut(plan, c));
     });
     joins.sort(function (a, b) { return a - b; });
     joins.forEach(function (j) { if (j > st.transLen && j < plan.outDur - st.transLen && (!plan.joins.length || j - plan.joins[plan.joins.length - 1] > st.transLen * 1.5)) plan.joins.push(j); });
     return plan;
   };
+  /* Source second -> reel second, in the clip itself (not in the opening line, which repeats a moment). */
   RS.srcToOut = function (plan, t) {
-    var acc = 0;
-    for (var i = 0; i < plan.segs.length; i++) {
+    var acc = (plan.leadOut || 0) * plan.st.speed;
+    for (var i = plan.lead || 0; i < plan.segs.length; i++) {
       var s = plan.segs[i];
       if (t < s[0]) return acc / plan.st.speed;
       if (t <= s[1]) return (acc + t - s[0]) / plan.st.speed;
       acc += s[1] - s[0];
     }
     return acc / plan.st.speed;
+  };
+  /* The same for one part of the reel: where part i, at source second t, sits. */
+  RS.partToOut = function (plan, i, t) {
+    var acc = 0;
+    for (var k = 0; k < i; k++) acc += plan.segs[k][1] - plan.segs[k][0];
+    return (acc + RS.clamp(t - plan.segs[i][0], 0, plan.segs[i][1] - plan.segs[i][0])) / plan.st.speed;
+  };
+  RS.partAt = function (plan, o) {
+    var left = o * plan.st.speed;
+    for (var i = 0; i < plan.segs.length; i++) { var len = plan.segs[i][1] - plan.segs[i][0]; if (left < len - 1e-6) return i; left -= len; }
+    return plan.segs.length - 1;
   };
   RS.outToSrc = function (plan, o) {
     var left = o * plan.st.speed;
@@ -95,8 +112,9 @@
   }
   /* Cut by words: every other part is a touch closer, so a cut reads as a second camera angle and not as a jump. */
   function seamAt(plan, t) {
-    if (!plan.st.seam || !plan.st.cuts || !plan.st.cuts.length || plan.segs.length < 2) return 1;
-    for (var i = plan.segs.length - 1; i > 0; i--) if (t >= plan.segs[i][0] - 0.02) return i % 2 ? 1.09 : 1;
+    if (!plan.st.seam || !plan.st.cuts || !plan.st.cuts.length || (plan.body || plan.segs).length < 2) return 1;
+    var parts = plan.body || plan.segs;
+    for (var i = parts.length - 1; i > 0; i--) if (t >= parts[i][0] - 0.02) return i % 2 ? 1.09 : 1;
     return 1;
   }
   function wrapWords(g, items, maxW, gap) {
@@ -114,13 +132,18 @@
   /* ------------------------------------------------------------------ one frame */
   RS.render = function (g, W, H, src, plan, tSrc, tOut, opt) {
     opt = opt || {};
-    var st = plan.st, u = Math.min(W, H) / 1080, vr = null;  // vr: where the video sits (the colour grade stays inside it)
+    var st = plan.st, cam = st.follow && st.cam && st.cam.length && st.layout !== 'split' && RS.camAt ? RS.camAt(st.cam, tSrc) : null, u = Math.min(W, H) / 1080, vr = null;  // vr: where the video sits (the colour grade stays inside it)
     var sw = src && (src.videoWidth || src.width), sh = src && (src.videoHeight || src.height);
     if (opt.boxes) opt.boxes.length = 0;
+    /* the main picture: framed by hand (fx, fy) or by the camera that follows the speaker (rs-follow.js) */
+    function shot(x, y, w, h, z) {
+      var f = cam ? RS.camFrame(cam, sw, sh, w, h, z) : [st.fx, st.fy];
+      cover(g, src, sw, sh, x, y, w, h, z, f[0], f[1]);
+    }
     g.save();
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     if (sw && sh && st.layout === 'pip') {
-      cover(g, src, sw, sh, 0, 0, W, H, st.zoom * punchAt(plan, tSrc) * seamAt(plan, tSrc), st.fx, st.fy);
+      shot(0, 0, W, H, st.zoom * punchAt(plan, tSrc) * seamAt(plan, tSrc));
       drawPip(g, W, H, u, src, sw, sh, plan);
     } else if (sw && sh) {
       var pz = punchAt(plan, tSrc) * seamAt(plan, tSrc), z = st.zoom * pz;
@@ -143,11 +166,11 @@
         if (st.layout === 'framed') {
           vr = { x: fx0, y: fy0, w: fw, h: fh };
           g.fillStyle = INK; rr(g, fx0 + 14 * u, fy0 + 14 * u, fw, fh, 30 * u); g.fill();
-          g.save(); rr(g, fx0, fy0, fw, fh, 30 * u); g.clip(); cover(g, src, sw, sh, fx0, fy0, fw, fh, z, st.fx, st.fy); g.restore();
+          g.save(); rr(g, fx0, fy0, fw, fh, 30 * u); g.clip(); shot(fx0, fy0, fw, fh, z); g.restore();
           g.lineWidth = 8 * u; g.strokeStyle = INK; rr(g, fx0, fy0, fw, fh, 30 * u); g.stroke();
-        } else cover(g, src, sw, sh, fx0, fy0, fw, fh, z, st.fx, st.fy);
+        } else shot(fx0, fy0, fw, fh, z);
       } else {
-        cover(g, src, sw, sh, 0, 0, W, H, z, st.fx, st.fy);
+        shot(0, 0, W, H, z);
       }
     }
     var still = !!opt.noFade;
@@ -173,7 +196,7 @@
     var layers = st.layers || [], back = layers.some(function (L) { return L.behind && (L.id === opt.selected || inSpan(layerSpan(L, plan), tOut)); });
     if (back) {
       // text behind the person: cut the person out of this frame, draw the "behind" layers, put the person back on top
-      var key = [W, H, tSrc.toFixed(3), st.layout, st.zoom, st.fx, st.fy, st.zoom2, st.fx2, st.fy2, st.grade, st.gradeAmt, tr || walling ? tOut.toFixed(3) : ''].join('|');
+      var key = [W, H, tSrc.toFixed(3), st.layout, st.zoom, cam ? cam.join() : '', st.fx, st.fy, st.zoom2, st.fx2, st.fy2, st.grade, st.gradeAmt, tr || walling ? tOut.toFixed(3) : ''].join('|');
       var person = sw && sh ? RS.person.cutout(g.canvas, W, H, key) : null;
       drawLayers(g, W, H, u, plan, tOut, opt, 'behind');
       if (person) g.drawImage(person, 0, 0);
@@ -715,11 +738,17 @@
     var activeIdx = -1;
     cue.words.forEach(function (w, k) { if (t >= w[0]) activeIdx = k; });
     var items = cue.words.map(function (w, k) {
-      var txt = String(w[2]).replace(/[.,;:]+$/, '');
-      if (st.capUpper) txt = txt.toUpperCase();
+      var txt = String(w[2]).replace(/[.,;:\u060c\u061b\u3001\u3002]+$/, '');
+      if (st.capUpper) txt = plan.lang ? txt.toLocaleUpperCase(plan.lang) : txt.toUpperCase();
       return { txt: txt, w: g.measureText(txt).width, k: k, s: w[0], active: k === activeIdx, past: k < activeIdx };
     });
-    var gap = fs * 0.28, maxW = W * 0.84, lines = wrapWords(g, items, maxW, gap), lh = fs * (style === 'boxed' ? 1.32 : 1.12);
+    var gap = fs * 0.28, maxW = W * 0.84, widest = Math.max.apply(null, items.map(function (it) { return it.w; }));
+    if (widest > maxW) {   // one word longer than the screen: the whole line gets smaller, nothing is cut off
+      fs *= maxW / widest; g.font = font(fname, fs); gap = fs * 0.28;
+      items.forEach(function (it) { it.w = g.measureText(it.txt).width; });
+    }
+    if (cue.glue) gap = 0;   // Chinese, Japanese, Thai: no spaces between words
+    var lines = wrapWords(g, items, maxW, gap), lh = fs * (style === 'boxed' ? 1.32 : 1.12);
     var cy = H * st.capPos, top = cy - (lines.length - 1) * lh / 2;
     var rot = style === 'comic' ? ((Math.round(cue.s * 7) % 3) - 1) * 0.045 : 0;
     g.save(); g.translate(W / 2, cy); g.rotate(rot); g.translate(-W / 2, -cy);
@@ -735,6 +764,7 @@
     }
     lines.forEach(function (line, li) {
       var y = top + li * lh, x = (W - lineWidth(line, gap)) / 2;
+      if (cue.rtl) line = line.slice().reverse();   // Arabic, Hebrew ...: the first word stands on the right
       if (style === 'boxed') {
         var pad = fs * 0.28;
         g.fillStyle = INK; rr(g, x - pad + 6 * u, y - lh / 2 + 6 * u, lineWidth(line, gap) + pad * 2, lh - 4 * u, 16 * u); g.fill();
@@ -870,10 +900,18 @@
   RS.Player = function (canvas, m, getPlan, onTick) {
     var v = m.el, g = canvas.getContext('2d'), raf = 0, playing = false, dead = false, music = null, self = {};
     v.muted = false;
+    /* `part`: which part of the reel is on. The opening line repeats a moment of the clip, so the time in the video alone
+       doesn't say where in the reel we are. A jump made by someone else (timeline, words) always means the clip itself. */
+    var part = -1, own = false, stopAt = null;
     function seg(plan, t) {
-      for (var i = 0; i < plan.segs.length; i++) if (t < plan.segs[i][1] - 0.03) return i;
+      for (var i = plan.lead || 0; i < plan.segs.length; i++) if (t < plan.segs[i][1] - 0.03) return i;
       return -1;
     }
+    function inPart(plan, i, t) { return i >= 0 && i < plan.segs.length && t >= plan.segs[i][0] - 0.12 && t <= plan.segs[i][1] + 0.12; }
+    function where(plan, t) { return part >= 0 && part < (plan.lead || 0) && inPart(plan, part, t) ? RS.partToOut(plan, part, t) : RS.srcToOut(plan, t); }
+    function jump(t) { if (Math.abs(v.currentTime - t) > 0.002) { own = true; } return RS.seek(v, t); }
+    v.addEventListener('seeking', onSeeking);
+    function onSeeking() { if (own) own = false; else part = -1; }
     /* the picture-in-picture video (plan.pipSrc) follows reel time: playing along, or parked on the right frame */
     function syncPip(plan, o) {
       var pv = plan.pipSrc; if (!pv || !(pv.duration > 0)) return;
@@ -888,7 +926,7 @@
     }
     function draw() {
       var plan = getPlan(); if (!plan) return;
-      var t = v.currentTime, o = RS.srcToOut(plan, t);
+      var t = v.currentTime, o = where(plan, t);
       syncPip(plan, o);
       RS.render(g, canvas.width, canvas.height, v, plan, t, o, Object.assign({ noFade: !playing }, self.opt));
       if (onTick) onTick(o, plan.outDur, playing);
@@ -897,9 +935,14 @@
       if (dead) return;
       var plan = getPlan();
       if (playing && plan) {
-        var t = v.currentTime, i = seg(plan, t);
-        if (i < 0) { self.pause(); RS.seek(v, plan.segs[0][0]).then(draw); return; }
-        if (t < plan.segs[i][0] - 0.05) v.currentTime = plan.segs[i][0];
+        var t = v.currentTime, i = inPart(plan, part, t) ? part : seg(plan, t);
+        if (i >= 0 && t >= plan.segs[i][1] - 0.03) i = i + 1 < plan.segs.length ? i + 1 : -1;
+        if (stopAt != null && where(plan, t) >= stopAt) { stopAt = null; self.pause(); return; }
+        if (i < 0) { self.pause(); part = 0; jump(plan.segs[0][0]).then(draw); return; }
+        if (i !== part || t < plan.segs[i][0] - 0.05) {
+          part = i;
+          if (t < plan.segs[i][0] - 0.05 || t > plan.segs[i][1]) { own = true; v.currentTime = t = plan.segs[i][0]; }
+        }
         if (music) {
           var lvl = plan.st.duck && RS.speakingAt(plan.analysis, t) ? 0.35 : 1;
           music.volume = RS.clamp(plan.st.musicVol * lvl, 0, 1);
@@ -911,26 +954,30 @@
     self.play = function () {
       var plan = getPlan(); if (!plan) return;
       var t = v.currentTime;
-      if (t < plan.segs[0][0] - 0.05 || seg(plan, t) < 0) v.currentTime = plan.segs[0][0];
+      if (!inPart(plan, part, t)) part = seg(plan, t);
+      if (part < 0 || t < plan.segs[plan.lead || 0][0] - 0.05 && part >= (plan.lead || 0)) { part = 0; if (Math.abs(t - plan.segs[0][0]) > 0.002) { own = true; v.currentTime = plan.segs[0][0]; } }
       v.playbackRate = plan.st.speed; v.volume = RS.clamp(plan.st.vol, 0, 1);
       playing = true;
       var p = v.play(); if (p && p.catch) p.catch(function () { playing = false; draw(); });
       if (self.musicFile) {
         if (!music) { music = new Audio(URL.createObjectURL(self.musicFile)); music.loop = true; }
-        try { music.currentTime = RS.srcToOut(plan, v.currentTime) % (music.duration || 1e9); } catch (e) {}
+        try { music.currentTime = where(plan, v.currentTime) % (music.duration || 1e9); } catch (e) {}
         music.play().catch(function () {});
       }
       cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     };
-    self.pause = function () { playing = false; v.pause(); if (music) music.pause(); var pl = getPlan(); if (pl && pl.pipSrc) pl.pipSrc.pause(); cancelAnimationFrame(raf); draw(); };
+    self.pause = function () { playing = false; stopAt = null; v.pause(); if (music) music.pause(); var pl = getPlan(); if (pl && pl.pipSrc) pl.pipSrc.pause(); cancelAnimationFrame(raf); draw(); };
     self.toggle = function () { playing ? self.pause() : self.play(); };
     self.playing = function () { return playing; };
-    self.seekOut = function (o) { var plan = getPlan(); if (!plan) return Promise.resolve(); return RS.seek(v, RS.outToSrc(plan, RS.clamp(o, 0, plan.outDur - 0.01))).then(draw); };
-    self.seekSrc = function (t) { return RS.seek(v, t).then(draw); };
+    self.seekOut = function (o) { var plan = getPlan(); if (!plan) return Promise.resolve(); o = RS.clamp(o, 0, plan.outDur - 0.01); part = RS.partAt(plan, o); return jump(RS.outToSrc(plan, o)).then(draw); };
+    self.seekSrc = function (t) { part = -1; return jump(t).then(draw); };
+    self.now = function () { var plan = getPlan(); return plan ? where(plan, v.currentTime) : 0; };   // reel seconds
+    /* Play from reel second a to b, then stop (listening to one join, or to an opening line). */
+    self.playOut = function (a, b) { if (playing) self.pause(); return self.seekOut(a).then(function () { self.play(); stopAt = b; }); };
     self.draw = draw;
     self.opt = {};  // extra render options from the editor: {boxes: [], selected: layerId}
     self.setMusic = function (file) { if (music) { music.pause(); URL.revokeObjectURL(music.src); music = null; } self.musicFile = file || null; };
-    self.destroy = function () { dead = true; self.pause(); self.setMusic(null); };
+    self.destroy = function () { self.pause(); dead = true; self.setMusic(null); v.removeEventListener('seeking', onSeeking); };
     v.addEventListener('seeked', function () { if (!dead && !playing) draw(); });
     return self;
   };
@@ -1035,11 +1082,15 @@
 
   /* ------------------------------------------------------------------ .srt timed to the exported reel */
   RS.srt = function (plan, words) {
-    var cues = RS.cues(RS.keptWords(words, plan.st.cuts), plan.clip.start, plan.clip.end, Math.max(plan.st.capWords, 4)), n = 0;
+    var kept = RS.keptWords(words, plan.st.cuts), per = Math.max(plan.st.capWords, 4), hk = plan.lead ? [plan.segs[0][0], plan.segs[plan.lead - 1][1]] : null, n = 0;
+    var cues = plan.lang ? plan.cues : RS.cues(kept, plan.clip.start, plan.clip.end, per);
+    function leadOut(t) { for (var i = 0; i < plan.lead; i++) if (t <= plan.segs[i][1]) return RS.partToOut(plan, i, t); return plan.leadOut; }
+    var list = (hk ? (plan.lang ? cues.filter(function (c) { return c.s >= hk[0] - 0.05 && c.s < hk[1]; }) : RS.cues(kept, hk[0], hk[1], per)).map(function (c) { return [leadOut(c.s), leadOut(c.e), c]; }) : [])
+      .concat(cues.map(function (c) { return [RS.srcToOut(plan, c.s), RS.srcToOut(plan, c.e), c]; }));
     function ts(s) { s = Math.max(0, s); var ms = Math.round(s * 1000); var h = Math.floor(ms / 3600000), mi = Math.floor(ms / 60000) % 60, se = Math.floor(ms / 1000) % 60;
       return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') + ':' + String(se).padStart(2, '0') + ',' + String(ms % 1000).padStart(3, '0'); }
-    return cues.map(function (c) {
-      var a = RS.srcToOut(plan, c.s), b = RS.srcToOut(plan, c.e);
+    return list.map(function (x) {
+      var a = x[0], b = x[1], c = x[2];
       if (b - a < 0.05) return '';
       return (++n) + '\n' + ts(a) + ' --> ' + ts(b) + '\n' + c.text + '\n';
     }).filter(Boolean).join('\n');

@@ -21,7 +21,7 @@ class PlanRow(PlanRowTemplate):
         state.set_attr(self.link, "aria-label", "Open %s in the editor" % r["title"])
         late = bool(at) and not done and at < datetime.datetime.now().strftime("%Y-%m-%dT%H:%M")
         self.row.classes["late"] = late
-        self.meta.text = ("Time to post! · " if late else "") + "%d s · %s" % (round(r["seconds"]), r["project"])
+        self.meta.text = ("Time to post! · " if late else "") + " · ".join([b for b in ("%d s" % round(r["seconds"]), r["project"], r.get("show")) if b])
         self.dom_nodes["at"].value = at
         self.dom_nodes["at"].addEventListener("change", self._at)
         self.when_box.visible = not done
@@ -58,8 +58,10 @@ class PlanRow(PlanRowTemplate):
         r = self.item
         post = r.get("post") or {}
         if not post.get("caption"):   # not written yet: the same text the editor's Post tab would write
+            # a reel from a show gets that show's hashtags, never another client's
+            kit = rs.RS.kit if r.get("hashtags") is None else rs.js_value({"hashtags": r["hashtags"]})
             clip = {"title": r["title"], "start": r.get("start") or 0, "end": (r.get("start") or 0) + r["seconds"], "style": r["style"]}
-            post = json.loads(window.JSON.stringify(rs.RS.postCopy(rs.js_value(clip), rs.js_value(r["words"]), rs.RS.kit, 0)))
+            post = json.loads(window.JSON.stringify(rs.RS.postCopy(rs.js_value(clip), rs.js_value(r["words"]), kit, 0)))
         text = "\n\n".join([t for t in (post.get("caption"), post.get("hashtags")) if t])
         try:
             window.navigator.clipboard.writeText(text)

@@ -19,6 +19,7 @@ PAGES = {
     "home": (None, "Studio"),
     "project": (None, "Project"),
     "clip": (None, "Edit reel"),
+    "show": (None, "Show"),
     "plan": (None, "Posting plan"),
     "templates": (None, "Templates"),
     "brand": (None, "Brand kit"),
@@ -47,6 +48,9 @@ def _form(name):
     if name == "clip":
         from .Pages.Clip import Clip
         return Clip
+    if name == "show":
+        from .Pages.Show import Show
+        return Show
     if name == "plan":
         from .Pages.Plan import Plan
         return Plan

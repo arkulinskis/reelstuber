@@ -14,12 +14,16 @@ FREE = [
     "Every caption style and look, your brand kit",
     "Cut by words, one tap at a time",
     "Export reels one by one, as many as you like",
+    "Speaker follow, translated captions and the hook finder",
+    "Two shows, each with its own look and names list",
     "3 reels at a time on the posting plan",
 ]
 PAID = [
     "Batch export: every ready reel in one go",
     "Cut every um and repeated word in one tap",
     "A posting plan for every reel you make",
+    "As many shows (client folders) as you need",
+    "The whole episode kit as one .zip",
 ]
 PRICE = 49
 CAPS = {}

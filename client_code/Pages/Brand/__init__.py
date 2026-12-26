@@ -4,7 +4,7 @@ import anvil.server
 from anvil.js import window
 
 from ._anvil_designer import BrandTemplate
-from ... import rs, state
+from ... import router, rs, state
 
 CAP = [["clean", "🤍 Clean"], ["pop", "💥 Pop"], ["karaoke", "🎤 Karaoke"], ["boxed", "📦 Boxed"], ["minimal", "🫧 Minimal"],
        ["neon", "🌙 Neon"], ["comic", "🗯️ Comic"]]
@@ -27,7 +27,9 @@ class Brand(BrandTemplate):
 
     def __init__(self, args=(), **properties):
         super().__init__(**properties)
+        state.heading(self.head, 1)
         self.dirty = False
+        self.sid = args[0] if args else ""   # #brand/<show id>: the look of one show instead of the account's own
         self.kit: dict = {}
         self.mine: list = []
         L = rs.lists()
@@ -50,8 +52,17 @@ class Brand(BrandTemplate):
         self._before = anvil.js.report_exceptions(self._before_unload)
         self.lead.text = "Every new clip starts with these. You can still change anything per clip." + (
             "" if state.me() else " (Saved in this browser until you sign up.)")
+        self.back_link.visible = bool(self.sid)
         try:
-            r = rs.db("brand")
+            if self.sid:
+                show = rs.db("showGet", self.sid)["show"]
+                r = {"kit": show["kit"], "templates": []}
+                self.head.text = "The look of %s" % show["name"]
+                self.lead.text = "New clips in this show start with these. Your other videos keep your own brand kit."
+                self.save_button.text = "Save this look"
+                state.set_attr(self.back_link, "href", router.href("show", self.sid))
+            else:
+                r = rs.db("brand")
         except Exception as e:
             state.toast(rs.message(e), "error")
             r = {"kit": {}, "templates": []}
@@ -82,7 +93,7 @@ class Brand(BrandTemplate):
                                    "style": rs.apply_look(base, look["style"], look["key"])} for look in self._looks]
         self.looks_panel.items = looks
         me = state.me()
-        self.mine_card.visible = bool(me)
+        self.mine_card.visible = bool(me) and not self.sid
         self.mine_panel.items = self.mine
         self.no_mine.visible = not self.mine
         self.preview_now()
@@ -153,11 +164,15 @@ class Brand(BrandTemplate):
 
     # ---- save / reset / your templates
     def save(self, quiet=False):
-        kit = rs.db("saveBrand", self.kit)
-        self.kit = dict(kit or {})
+        self.kit = dict(self._store(self.kit) or {})
         rs.set_kit(self.kit)
         self.dirty = False
-        state.toast("Brand kit saved" if quiet else "Brand kit saved. New clips will use it.", "ok")
+        state.toast("Saved" if quiet else "Saved. New clips will use it.", "ok")
+
+    def _store(self, kit):
+        if self.sid:
+            return rs.db("showSave", self.sid, {"kit": kit})["kit"]
+        return rs.db("saveBrand", kit)
 
     @handle("save_button", "click")
     def save_button_click(self, **event_args):
@@ -170,11 +185,11 @@ class Brand(BrandTemplate):
 
     @handle("reset_button", "click")
     def reset_button_click(self, **event_args):
-        if confirm("Back to Reelstuber's default look. Clips you already made keep theirs.", title="Reset your brand kit?",
+        if confirm("Back to Reelstuber's default look. Clips you already made keep theirs.", title="Reset this look?" if self.sid else "Reset your brand kit?",
                    buttons=[("Cancel", False), ("Reset", True)], role="app-dialog"):
             self.kit = {}
             try:
-                rs.db("saveBrand", {})
+                self._store({})
                 rs.set_kit({})
                 self.dirty = False
                 self.draw()

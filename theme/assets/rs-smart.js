@@ -280,60 +280,11 @@
     return [i, j];
   };
 
-  /* ---------- Fix a word everywhere: caption find & replace (whole words, any case, several words both ways) */
-  function normWord(w) { return String(w || '').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''); }
-  RS.normWord = normWord;
-  function findParts(find) { return String(find || '').trim().split(/\s+/).map(normWord).filter(Boolean); }
-  function matchAt(words, i, parts) {
-    if (i + parts.length > words.length) return false;
-    for (var k = 0; k < parts.length; k++) if (normWord(words[i + k][2]) !== parts[k]) return false;
-    return true;
-  }
-  /* Walk the words: onHit(i) for each match of find, skipping places that already read as the replacement
-     (so "pip" -> "Pip the Mascot" never grows into "Pip the Mascot the Mascot" when applied again). */
-  function scanWords(words, find, repl, onHit, onKeep) {
-    var parts = findParts(find), rparts = findParts(repl), n = 0;
-    if (!parts.length) return 0;
-    for (var i = 0; i < words.length; i++) {
-      if (rparts.length > parts.length && matchAt(words, i, rparts)) { for (var k = 0; k < rparts.length; k++) onKeep(words[i + k]); i += rparts.length - 1; continue; }
-      if (!matchAt(words, i, parts)) { onKeep(words[i]); continue; }
-      onHit(i, parts.length); n++; i += parts.length - 1;
-    }
-    return n;
-  }
-  RS.countWord = function (words, find, repl) { return scanWords(words || [], find, repl || '', function () {}, function () {}); };
-  /* -> {words, n}: each match is replaced, spread over the matched time, keeping the punctuation around it */
-  RS.fixWords = function (words, find, repl) {
-    var out = [];
-    words = words || [];
-    repl = String(repl || '').trim().slice(0, 80);
-    if (!findParts(find).length || !repl) return { words: words.slice(), n: 0 };
-    var n = scanWords(words, find, repl, function (i, len) {
-      var last = words[i + len - 1];
-      var lead = (String(words[i][2]).match(/^[^\p{L}\p{N}]+/u) || [''])[0], tail = (String(last[2]).match(/[^\p{L}\p{N}]+$/u) || [''])[0];
-      out = out.concat(RS.spread(lead + repl + tail, words[i][0], Math.max(words[i][0] + 0.1, last[1])));
-    }, function (w) { out.push(w); });
-    return { words: n ? out : words.slice(), n: n };
-  };
-  /* The fixes someone keeps, in this browser: [{f: find, r: replace}] */
+  /* ---------- the names list someone keeps without a show, in this browser: [{f: find, r: replace}] (rs-show.js uses it) */
   RS.fixes = {
     KEY: 'rs-word-fixes',
     list: function () { try { var l = UI.store.get(RS.fixes.KEY, []); return Array.isArray(l) ? l.filter(function (x) { return x && x.f && x.r; }) : []; } catch (e) { return []; } },
-    save: function (l) { try { UI.store.set(RS.fixes.KEY, l.slice(0, 60)); } catch (e) {} },
-    add: function (f, r) {
-      f = String(f || '').trim().slice(0, 60); r = String(r || '').trim().slice(0, 80);
-      if (!findParts(f).length || !r) return;
-      var key = findParts(f).join(' ');
-      var l = RS.fixes.list().filter(function (x) { return findParts(x.f).join(' ') !== key; });
-      l.unshift({ f: f, r: r }); RS.fixes.save(l);
-    },
-    remove: function (i) { var l = RS.fixes.list(); l.splice(i, 1); RS.fixes.save(l); }
-  };
-  /* Apply every kept fix (after on-device captions are written) -> {words, n} */
-  RS.applyFixes = function (words) {
-    var ws = words || [], n = 0;
-    RS.fixes.list().forEach(function (x) { var r = RS.fixWords(ws, x.f, x.r); ws = r.words; n += r.n; });
-    return { words: ws, n: n };
+    save: function (l) { UI.store.set(RS.fixes.KEY, l); }
   };
   RS.parseSubs = function (text) {
     var out = [], blocks = String(text || '').replace(/\r/g, '').split(/\n\s*\n/);
@@ -414,16 +365,18 @@
   var WORKER = [
     "import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';",
     "env.allowLocalModels = false;",
-    "const cache = {};",
+    "const cache = {}, get = self.fetch.bind(self);",
+    // rs-net.js counts for the page; a worker's traffic has to be told to it
+    "self.fetch = async (u, o) => { const r = await get(u, o); self.postMessage({ type: 'net', url: String(u && u.url || u), size: +r.headers.get('content-length') || 0, body: o && typeof o.body === 'string' ? o.body : o && o.body ? 'data' : '' }); return r; };",
     "self.onmessage = async (e) => {",
-    "  const { id, audio, model } = e.data;",
+    "  const { id, audio, model, language } = e.data, how = Object.assign({ chunk_length_s: 30, stride_length_s: 5 }, language ? { language, task: 'transcribe' } : {});",
     "  try {",
     "    if (!cache[model]) cache[model] = await pipeline('automatic-speech-recognition', model, { progress_callback: (p) => self.postMessage({ id, type: 'load', p }) });",
     "    const asr = cache[model];",
     "    self.postMessage({ id, type: 'run' });",
     "    let out, level = 'word';",
-    "    try { out = await asr(audio, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5 }); }",
-    "    catch (err) { console.warn('word timing failed', err); level = 'segment'; out = await asr(audio, { return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 }); }",
+    "    try { out = await asr(audio, { return_timestamps: 'word', ...how }); }",
+    "    catch (err) { console.warn('word timing failed', err); level = 'segment'; out = await asr(audio, { return_timestamps: true, ...how }); }",
     "    self.postMessage({ id, type: 'done', level, chunks: out.chunks || [], text: out.text || '' });",
     "  } catch (err) { self.postMessage({ id, type: 'error', error: String(err && err.message || err) }); }",
     "};"].join('\n');
@@ -431,15 +384,15 @@
   function getWorker() {
     if (worker) return worker;
     worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })), { type: 'module' });
-    worker.onmessage = function (e) { var j = jobs[e.data.id]; if (j) j(e.data); };
+    worker.onmessage = function (e) { if (e.data.type === 'net') { RSNET.came(e.data.url.split('?')[0], e.data.size); if (e.data.body) RSNET.sent(e.data.url, e.data.body); return; } var j = jobs[e.data.id]; if (j) j(e.data); };
     worker.onerror = function (e) { Object.keys(jobs).forEach(function (k) { jobs[k]({ type: 'error', error: e.message || 'The caption helper couldn\'t start.' }); }); };
     return worker;
   }
   // the "_timestamped" exports are the same models with word timing; the plain ones only time whole sentences
   RS.MODELS = { en: 'onnx-community/whisper-tiny.en_timestamped', multi: 'onnx-community/whisper-tiny_timestamped' };
-  /* ranges: [[s, e], ...] in source time. Resolves to words [[s, e, w], ...]. */
+  /* ranges: [[s, e], ...] in source time; lang: the language that is spoken ("en", "lv", ...). Resolves to words [[s, e, w], ...]. */
   RS.transcribe = function (m, ranges, lang, onProgress) {
-    var prog = onProgress || function () {}, model = RS.MODELS[lang] || RS.MODELS.en;
+    var prog = onProgress || function () {}, en = !lang || lang === 'en', model = en ? RS.MODELS.en : RS.MODELS.multi;
     prog(0.02, 'Reading the sound…');
     return decodeMono(m.blob, 16000).then(function (au) {
       var words = [], i = 0;
@@ -455,7 +408,7 @@
             else if (msg.type === 'done') { delete jobs[id]; res(msg); }
             else if (msg.type === 'error') { delete jobs[id]; rej(new Error('On-device captions didn\'t work here: ' + msg.error)); }
           };
-          getWorker().postMessage({ id: id, audio: audio, model: model }, [audio.buffer]);
+          getWorker().postMessage({ id: id, audio: audio, model: model, language: en ? '' : lang }, [audio.buffer]);
         }).then(function (msg) {
           (msg.chunks || []).forEach(function (c) {
             var ts = c.timestamp || [], cs = (ts[0] || 0) + s, ce = (ts[1] == null ? (ts[0] || 0) + 0.4 : ts[1]) + s, txt = String(c.text || '').trim();

@@ -1,8 +1,8 @@
 """The studio: projects (one per source video), their clips (the reels), exports, stats and badges.
 
 The video itself never reaches the server: the browser cuts and renders it. A project only keeps what's
-needed to come back to the work: the file's name/size/length, a small preview frame, the transcript (if the
-person made one), and every clip's times, style and post text. Everything here is private to its owner.
+needed to come back to the work: the file's name/size/length, the transcript with its translations (if the person
+made them), and every clip's times, style and post text. Everything here is private to its owner.
 Guests use the same shapes from the browser's own storage (RS.db in web/pages/_a_core.html).
 """
 import datetime as dt
@@ -41,9 +41,20 @@ def _num(v, lo=0.0, hi=86400.0):
     return round(min(hi, max(lo, float(v))), 3)
 
 
-def _thumb(v):
-    v = v if isinstance(v, str) else ""
-    return v if v.startswith("data:image/") and len(v) <= 60000 else ""
+def _show(row):
+    """The show a project or export sits in. None too while the database has no such column yet (Schema Mismatch)."""
+    try:
+        return row["show"]
+    except Exception as e:
+        if type(e).__name__ == "TransactionConflict":
+            raise
+        return None
+
+
+def _show_dict(row, full=False):
+    from . import Shows
+    s = _show(row)
+    return Shows.show_dict(s, full) if s is not None else None
 
 
 def clip_dict(r):
@@ -66,13 +77,13 @@ def project_summary(p, clips=None):
             "sample": bool(p["sample"]), "created": C.iso(p["created"]), "updated": C.iso(p["updated"]),
             "clip_count": len(clips), "ready_count": len([c for c in clips if c["status"] == "ready"]),
             "exported_count": len([c for c in clips if c["status"] == "exported"]),
-            "has_transcript": bool(p["transcript"] and p["transcript"].get("words"))}
+            "has_transcript": bool(p["transcript"] and p["transcript"].get("words")), "show": _show_dict(p)}
 
 
 def project_full(p):
     clips = _clips_of(p)
     out = project_summary(p, clips)
-    out.update(transcript=p["transcript"], settings=p["settings"] or {}, clips=[clip_dict(c) for c in clips])
+    out.update(show=_show_dict(p, True), transcript=p["transcript"], settings=p["settings"] or {}, clips=[clip_dict(c) for c in clips])
     return out
 
 
@@ -130,6 +141,17 @@ def badges_for(s):
     return [{"key": k, "emoji": e, "name": n, "desc": d, "got": bool(got.get(k))} for k, e, n, d in BADGES]
 
 
+def _shows_of(user):
+    from . import Shows
+    try:
+        return Shows.shows_list()["shows"]
+    except Exception as e:   # the shows table comes with this version: until its Schema Mismatch is accepted, the Studio works without
+        if type(e).__name__ == "TransactionConflict":
+            raise
+        print("shows not read: %r" % (e,))
+        return []
+
+
 # ------------------------------------------------------------------------------------------- home
 @anvil.server.callable(require_user=True)
 def studio_home():
@@ -139,18 +161,21 @@ def studio_home():
     rows = list(app_tables.projects.search(tables.order_by("updated", ascending=False), owner=me))
     s = stats_for(me)
     from . import Brand
-    return {"projects": [project_summary(p) for p in rows], "stats": s, "badges": badges_for(s), "brand": Brand.kit_of(me)}
+    return {"projects": [project_summary(p) for p in rows], "stats": s, "badges": badges_for(s), "brand": Brand.kit_of(me),
+            "shows": _shows_of(me)}
 
 
 # ------------------------------------------------------------------------------------------- projects
 def _create(me, meta, transcript=None):
+    """Only the video's name and measures are kept. A still of it would be a piece of the video: covers stay in the
+    person's browser (RS.covers), and one that is sent anyway is dropped here."""
     meta = meta if isinstance(meta, dict) else {}
     title = C.text(meta.get("title"), 120) or C.text(meta.get("file_name"), 120) or "Untitled video"
     now = C.now()
     return app_tables.projects.add_row(
         owner=me, title=title, file_name=C.text(meta.get("file_name"), 200), file_size=_num(meta.get("file_size"), 0, 1e13) or 0,
         duration=_num(meta.get("duration"), 0, 86400) or 0, width=_num(meta.get("width"), 0, 10000) or 0,
-        height=_num(meta.get("height"), 0, 10000) or 0, thumb=_thumb(meta.get("thumb")), sample=bool(meta.get("sample")),
+        height=_num(meta.get("height"), 0, 10000) or 0, thumb="", sample=bool(meta.get("sample")),
         transcript=Styles.clean_transcript(transcript), settings={}, created=now, updated=now, is_demo=False)
 
 
@@ -187,15 +212,15 @@ def project_update(project_id, fields):
         if len(t) < 1:
             return C.fail("Give the project a name.")
         ch["title"] = t
-    if "thumb" in fields:
-        ch["thumb"] = _thumb(fields["thumb"])
     if "transcript" in fields:
         ch["transcript"] = Styles.clean_transcript(fields["transcript"])
     if "settings" in fields and isinstance(fields["settings"], dict):
-        st = {}
+        st = dict(p["settings"] or {})   # one page saves the reel finder's choices, another the episode kit
         for k in ("length", "count", "vibe"):
             if k in fields["settings"]:
                 st[k] = C.text(fields["settings"][k], 20)
+        if "kit" in fields["settings"]:
+            st["kit"] = Styles.clean_episode(fields["settings"]["kit"])
         ch["settings"] = st
     for k, hi in (("duration", 86400), ("width", 10000), ("height", 10000), ("file_size", 1e13)):
         if k in fields and _num(fields[k], 0, hi) is not None:
@@ -327,7 +352,7 @@ def _planned(user):
 def plan_get():
     """The posting plan: every reel that's ready or exported (or already has a time), across the person's projects."""
     me = C.require_user()
-    out, transcripts = [], {}
+    out, transcripts, shows = [], {}, {}
     for c in app_tables.clips.search(owner=me):
         p, post = c["project"], c["post"] or {}
         if p is None or ((c["status"] or "draft") == "draft" and not post.get("at")):
@@ -335,10 +360,12 @@ def plan_get():
         pid = p.get_id()
         if pid not in transcripts:
             transcripts[pid] = (p["transcript"] or {}).get("words") or []
+            shows[pid] = _show_dict(p, True) or {}
         s, e = c["start"] or 0, c["end"] or 0
         d = clip_dict(c)
         out.append({"id": d["id"], "project_id": pid, "project": p["title"] or "Untitled", "sample": bool(p["sample"]), "thumb": p["thumb"] or "",
-                    "title": d["title"], "seconds": e - s, "score": d["score"], "status": d["status"], "style": d["style"], "post": post,
+                    "title": d["title"], "seconds": e - s, "score": d["score"], "status": d["status"], "style": d["style"], "post": post, "show": shows[pid].get("name") or "",
+                    "hashtags": (shows[pid].get("kit") or {}).get("hashtags") if shows[pid] else None,
                     "start": s, "words": [w for w in transcripts[pid] if w[1] > s and w[0] < e][:120]})
     return C.ok(reels=out)
 
@@ -388,9 +415,15 @@ def export_logged(clip_id, info=None):
     info = info if isinstance(info, dict) else {}
     before = {b["key"] for b in badges_for(stats_for(me)) if b["got"]}
     style = c["style"] or {}
-    app_tables.exports.add_row(owner=me, project=c["project"], clip=c, seconds=_num(info.get("seconds"), 0, 3600) or 0,
+    row = app_tables.exports.add_row(owner=me, project=c["project"], clip=c, seconds=_num(info.get("seconds"), 0, 3600) or 0,
                                format=C.text(info.get("format"), 10), aspect=style.get("aspect") or "9:16",
                                look=C.text(style.get("look"), 24), captions=bool(style.get("captions")), created=C.now(), is_demo=False)
+    try:   # what the show's list of exports needs (columns added 2026-12-26)
+        row.update(title=c["title"] or "", show=_show(c["project"]) if c["project"] else None)
+    except Exception as e:
+        if type(e).__name__ == "TransactionConflict":
+            raise
+        print("export not listed under its show: %r" % (e,))
     c.update(status="exported", export_count=(c["export_count"] or 0) + 1, exported_at=C.now())
     s = stats_for(me)
     new = [b for b in badges_for(s) if b["got"] and b["key"] not in before]
@@ -399,25 +432,29 @@ def export_logged(clip_id, info=None):
 
 # ------------------------------------------------------------------------------------------- guest import
 @anvil.server.callable(require_user=True)
-def projects_import(projects):
+def projects_import(projects, shows=None):
     """Move projects a guest made in this browser into their new account."""
     me = C.require_user()
     if not isinstance(projects, list):
         return C.fail("Nothing to import.")
     if C.rate_limited("import", 5, 3600):
         return C.fail("Please wait a little before importing again.")
+    from . import Shows
+    made, left_out = Shows.import_shows(me, shows) if shows else ({}, [])
     done = []
     for raw in projects[:20]:
         if not isinstance(raw, dict) or not (_num(raw.get("duration")) or 0) > 0:
             continue
         p = _create(me, raw, raw.get("transcript"))
+        if raw.get("show") in made:
+            p["show"] = made[raw["show"]]
         for i, c in enumerate((raw.get("clips") or [])[:MAX_CLIPS]):
             if isinstance(c, dict):
                 row, err = _add_clip(me, p, c, i)
                 if row is not None and c.get("status") in STATUSES:
                     row["status"] = c["status"]
         done.append({"local_id": C.text(raw.get("id"), 60), "id": p.get_id()})
-    return C.ok(imported=done)
+    return C.ok(imported=done, shows_left_out=left_out)
 
 
 def demo_project(owner, title, minutes_ago, clips, transcript=None):
