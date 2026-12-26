@@ -634,7 +634,7 @@ native_deps:
   head_html: |
     <script src="_/theme/rs-net.js?v=1b9b572dea"></script>
     <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
-    <script defer src="_/theme/nd-stage.js?v=001b9dac4b"></script>
+    <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
     <script src="_/theme/legal-kit.js?v=a537aaaa9a"></script>
     <!-- seo:start (APP_MAKER/seo: edit seo/apps/reelstuber.json and run seo.py, not here) -->
     <link rel="canonical" href="https://reelstuber.arvifun.com/">
@@ -692,19 +692,19 @@ native_deps:
     <!-- Prepsto feedback panel: every "Submit feedback" link and button opens it (it is the only feedback channel). No floating button, no cookies, nothing loads until it is opened. Codes: APP_MAKER/prepsto-links.json -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="m9ke3hk" data-button="false" data-label="Submit feedback" async></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=30c23a57ea">
-    <link rel="stylesheet" href="_/theme/app.css?v=01ae3b2bbb">
+    <link rel="stylesheet" href="_/theme/app.css?v=a4bb80b5dc">
     <script src="_/theme/app-kit.js?v=76398b266e"></script>
     <script src="_/theme/rs-kit.js?v=d4cdd9bbcd"></script>
     <script src="_/theme/rs-core.js?v=93b0877ee3"></script>
-    <script src="_/theme/rs-smart.js?v=32822bd0d8"></script>
+    <script src="_/theme/rs-smart.js?v=59bd80de04"></script>
     <script src="_/theme/rs-words.js?v=36f0ce85a6"></script>
-    <script src="_/theme/rs-show.js?v=0769bf80bc"></script>
-    <script src="_/theme/rs-follow.js?v=244fda62c0"></script>
-    <script src="_/theme/rs-panels.js?v=abda2a3a75"></script>
-    <script src="_/theme/rs-engine.js?v=297b732f63"></script>
+    <script src="_/theme/rs-show.js?v=8486494516"></script>
+    <script src="_/theme/rs-follow.js?v=ac5e9e3b08"></script>
+    <script src="_/theme/rs-panels.js?v=d9a6c66140"></script>
+    <script src="_/theme/rs-engine.js?v=aa94d321d1"></script>
     <script src="_/theme/rs-export.js?v=77990506f7"></script>
     <script src="_/theme/rs-nd.js?v=bbb156c843"></script>
-    <script src="_/theme/rs-screens.js?v=26e200b927"></script>
+    <script src="_/theme/rs-screens.js?v=7d9905d8c8"></script>
 package_name: Reelstuber
 runtime_options:
   client_version: '3'

@@ -43,6 +43,7 @@ around them with an offset instead of whole files.
   aliased to Anvil Button roles); old `.ic` wrapper classes were renamed (`dz-ic`, `ft-ic`): `.ic` is the icon mask.
 - Smoke test: `python -I tools/ui_test.py --only smoke.js` (every page as guest, member, admin; editors via the sample).
 - **New Dawn (2026-12-25):** rs-export.js (`RS.exportClip`: WebCodecs + own MP4 writer, picture k stamped k/30 s, sound mixed offline; `RS.recordClip` in rs-engine.js is the live fallback), rs-words.js (cuts: `style.cuts` [[s,e]], `RS.cutsFor/minusCuts/findFillers/snapWords/strays/finishSentence/shiftWords/safeIssues/ics/receipt`), rs-nd.js (`RS.film` 3D strip on ND.stage, `filmDemo`, `planFilm`), Pages/Plan + Items/PlanRow (`post.at`, `post.done`; server `plan_get`), `RS.gate` -> `window.RS_GATE` (lifetime.gate). Check with `RS.plan`: cuts are applied there for preview, export and .srt.
+- **Round 2 (2026-12-26):** rs-net.js (first script: counts every byte sent, `RSNET`, `RS.netModal`; `UI.api` reports what is saved by kind), rs-follow.js (`RS.follow.run` face scan + who talks -> `style.shots` [[s,e,face,dx,dy]] -> `style.cam` [[t,x,y,jump]]; `RS.camAt` is what preview and export both read; raw faces in `RS.vault` `follow-<clip>.json`, this browser only), rs-show.js (rules on words: names, hooks, taste, translations `transcript.tr`, episode kit, .zip), rs-panels.js (their dialogs and clip editor parts, `RS.clipExtras`). `RS.plan`: `lead` = opening line parts (`style.hookCut`) before the `body`. Every change to the words goes through `RS.withWords`. Server: Shows.py, table `shows`, `projects.show`, `exports.show/title`. Project covers stay in the browser (`RS.covers`).
 - **2026-11-20 additions (all in the project page of rs-screens.js, no schema):** `wordsModal()` (Pick from words; `RS.sentenceSpan` in rs-smart.js), `reviewDeck()` (swipe review; an `RS.Player` on the shared `M.el`, destroyed on close, then `draw()` re-mounts the video), `wireFixes()` in the Captions dialog (`RS.countWord` / `RS.fixWords` / `RS.fixes` (localStorage key `rs-word-fixes`) / `RS.applyFixes`, also run after both Whisper paths). `exportAll(list)` takes an optional clip list. smoke.js opens all three dialogs.
 <!-- /NOTES -->
 
@@ -56,6 +57,7 @@ around them with an offset instead of whole files.
 | #project | anyone | Pages/Project | 15/8 | – | – |
 | #clip | anyone | Pages/Clip | 15/8 | – | – |
 | #plan | anyone | Pages/Plan | | plan_get, clip_save | #home |
+| #show/<id> | anyone (guests: this browser) | Pages/Show | | shows_list, show_get, show_save, show_delete | #brand/<id> #home |
 | #templates | anyone | Pages/Templates | 59/21 | template_delete, template_use, templates_list | – |
 | #brand | anyone | Pages/Brand | 214/74 | template_delete | #templates |
 | #profile | user | Pages/Profile | 61/43 | update_profile | #admin #landing |

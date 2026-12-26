@@ -47,9 +47,20 @@ signed out; a guest's projects live in their browser (localStorage + the video i
 - **Sound:** speed 0.75-2×, cut the silences (gentle → snappy), video volume, background music from the device with ducking.
 - **Post:** suggested caption + hashtags (from the clip's words and the brand kit), copy; status; export (Full HD or 720p MP4, encoded frame by frame so the length is exact on any computer; browsers without the encoder record it live, as MP4 or WebM; optional .srt). After export: preview, download again, share (phones), copy caption, next clip. Confetti and badges.
 
+**Round 2 (December 2026)**
+- **Speaker follow** (Look): finds the faces, guesses who talks from lips and sound, glides with one person and cuts between two; a strip shows who is in the picture when, tap a part to pick another face, hold still, split it, or drag the preview. The same path in preview and export. Runs on the device and never identifies anybody. "Follow the speaker everywhere" does all clips of a project.
+- **Open with a line from later on** (Cut): up to three whole sentences with the reason for each; try, use, undo. The clip follows whole.
+- **Listen to the joins** (Cut): before and after each cut, bring one back.
+- **Language on the reel** (Captions): up to four languages; the browser's own translator where there is one, or paste from any translator; each line marked checked or not.
+- **Fix names once** (Captions dialog, or the show page): a list per show, for new and existing captions, with a list of changes and undo.
+- **Shows** (`#show/<id>`): a folder per show or client with its own look, names, exports (.csv). Two are free.
+- **Episode kit** (project, More): five reels, a quote picture, titles and show notes from the transcript, everything editable; one .zip.
+- **What left this computer**: a counter of everything the page sends, and how to check it in the browser.
+- **My taste** (project): what you keep and skip changes the order in Review and adds up to two picks; in this browser, can be reset.
+
 **Posting plan** (`#plan`): give ready reels a day and time or spread them over weekdays, copy captions, mark posted, download a calendar file.
 
-**Lifetime access** ($49 once, off until the App Secret `stripe_secret_key` is set): batch export, one-tap ums, more than 3 planned reels (`server_code/lifetime_config.py`).
+**Lifetime access** ($49 once, off until the App Secret `stripe_secret_key` is set): batch export, one-tap ums, more than 3 planned reels, more than two shows, the episode kit's .zip (`server_code/lifetime_config.py`).
 
 **Brand kit** (`#brand`): handle, hashtags, starting look, caption defaults (all 11 fonts), sticker colours, end card, transitions, shape/quality, cut silences, punch-in; live preview. Lists the templates you shared.
 

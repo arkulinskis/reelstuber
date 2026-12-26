@@ -890,7 +890,7 @@
     opt = opt || {};
     var st = RS.fullStyle(style), d = RS.dims(st.aspect, '720'), scale = (opt.width || 216) / d[0];
     canvas.width = Math.round(d[0] * scale); canvas.height = Math.round(d[1] * scale);
-    var plan = { st: Object.assign({}, st, { punch: false, fadeIn: false, fadeOut: false, hook: opt.hook != null ? opt.hook : st.hook }), segs: [[0, 6]], srcLen: 6, outDur: 6, analysis: null,
+    var plan = { st: Object.assign({}, st, { follow: false, fx: 0.5, fy: 0.5, punch: false, fadeIn: false, fadeOut: false, hook: opt.hook != null ? opt.hook : st.hook }), segs: [[0, 6]], srcLen: 6, outDur: 6, analysis: null,
       cues: st.captions ? RS.cues(RS.DEMO_WORDS, 0, 6, st.capWords) : [], joins: [] };
     if (!plan.st.handle && opt.handle) plan.st.handle = opt.handle;
     RS.render(canvas.getContext('2d'), canvas.width, canvas.height, RS.demoSource(), plan, 1.6, opt.t != null ? opt.t : 1.4);

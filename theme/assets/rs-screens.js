@@ -706,7 +706,7 @@
             RS.taste.note(P, c, true, words());
             row.querySelector('[data-q-st]').textContent = '✓ done';
             made++;
-            return RS.db.logExport(c.id, { seconds: out.seconds, format: out.ext }).then(function (r) { Object.assign(c, r.clip); badges = badges.concat(r.new_badges || []); });
+            return RS.db.logExport(c.id, { seconds: out.seconds, format: out.ext }).then(function (r) { Object.assign(c, r.clip); badges = badges.concat(r.new_badges || []); }, function (e) { UI.toast('“' + c.title + '” is made. It isn\'t in your list of exports yet: ' + e.message); });
           }).then(function () { i++; next(); }, function (err) {
             row.querySelector('[data-q-st]').textContent = err.cancelled ? 'stopped' : 'failed';
             if (!err.cancelled) UI.toast(err.message, 'error');
@@ -1686,7 +1686,7 @@
         return RS.db.logExport(C.id, { seconds: out.seconds, format: out.ext }).then(function (r) {
           C.status = 'exported'; C.export_count = r.clip.export_count; RS.badgeToast(r.new_badges);
           if (tab === 'post') drawPanel();
-        });
+        }, function (e) { UI.toast('The reel is in your downloads. It isn\'t in your list of exports yet: ' + e.message); });   // offline: the file is made all the same
       }).catch(function (e) {
         exporting = false;
         if (e.cancelled) { UI.toast('Export cancelled'); return; }

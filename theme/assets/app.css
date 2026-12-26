@@ -818,7 +818,7 @@ input[type=color] { width: 44px; height: 40px; padding: 2px; border: 2px solid v
 .ct-line:first-child { border-top: 0; }
 .ct-t { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: none; color: var(--c-muted); cursor: pointer; border-radius: 9px; }
 .ct-t:hover { background: var(--c-surface-2); color: var(--c-ink); }
-.ct-w { font: 600 1.06rem/1.25 var(--font-body); color: var(--c-ink); background: none; border: 0; border-radius: 8px; padding: 5px 4px; min-height: 30px; cursor: pointer; }
+.ct-w { min-width: 24px; font: 600 1.06rem/1.25 var(--font-body); color: var(--c-ink); background: none; border: 0; border-radius: 8px; padding: 5px 4px; min-height: 30px; cursor: pointer; }
 .ct-w:hover { background: var(--c-brand-soft); }
 .ct-w.now { background: var(--c-accent); color: var(--c-accent-ink); }
 .ct-w.cut { color: var(--c-muted); text-decoration: line-through; text-decoration-color: var(--c-brand); text-decoration-thickness: 3px; }
