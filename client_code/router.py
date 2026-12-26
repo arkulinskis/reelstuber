@@ -28,7 +28,7 @@ PAGES = {
 }
 NAV = [("home", "Studio", "film"), ("plan", "Plan", "calendar"), ("templates", "Templates", "grid"), ("brand", "Brand kit", "palette")]
 APP_NAME = "Reelstuber"
-_r: dict = {"after": "", "listening": False, "page": None}
+_r: dict = {"after": "", "listening": False, "page": None, "turn": 0}
 
 
 def _form(name):
@@ -103,7 +103,11 @@ def show():
         old.leave()  # pages with unsaved edits (the brand kit) finish up here
     window.document.title = PAGES[name][1] + " · " + APP_NAME
     window.UI_READY = False
+    _r["turn"] += 1
+    turn = _r["turn"]
     page = _form(name)(args=args)
+    if turn != _r["turn"]:
+        return  # another page was opened while this one was still waiting for the server: that one stays
     _r["page"] = page
     anvil.open_form(page)
     shell = getattr(page, "layout", None)
