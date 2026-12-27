@@ -24,17 +24,106 @@
     opts = opts || {};
     if (!file) return Promise.resolve();
     if (file.type && !/^video\//.test(file.type) && !/\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(file.name || '')) { UI.toast('That doesn\'t look like a video file.', 'error'); return Promise.resolve(); }
-    var m = busyModal(opts.sample ? 'Unpacking the sample…' : 'Opening your video…');
+    var m = busyModal(opts.sample ? 'Unpacking the sample…' : 'Opening your video…'), dur = 0;
     return RS.media.probe(file).then(function (meta) {
+      dur = meta.duration;
       return RS.db.createProject({ title: opts.title || prettyName(file.name), file_name: file.name || 'video', file_size: file.size, duration: meta.duration,
         width: meta.width, height: meta.height, thumb: meta.thumb, sample: !!opts.sample }, opts.transcript || null);
     }).then(function (p) {
       return RS.media.open(p.id, file, file.name).then(function () {
         if (!opts.sample) RS.media.keep(p.id, file);
+        var clips = opts.clips ? opts.clips(dur) : [];
+        if (!clips.length) return false;
+        return RS.db.addClips(p.id, clips).then(function (r) { return r.added.length > 0; }, function (e) { UI.toast('The clips were left out: ' + e.message, 'error'); return false; });
+      }).then(function (made) {
         m.close();
-        UI.go('project', p.id, 'find');
+        if (made) UI.go('project', p.id); else UI.go('project', p.id, 'find');
       });
     }).catch(function (e) { m.close(); UI.toast(e.message || 'That video didn\'t open.', 'error'); });
+  };
+  /* ---------- a settings file from VideoBlog Buddy (its "Send to Reelstuber": <video>.reelstuber.json next to the video)
+     {format: 'videoblogbuddy.handover', version: 1, title, video, seconds, aspect, handle, hashtags, clips [{start, end, title}],
+     captions [{start, end, text}]}. It comes from outside: every field is checked and capped, unknown ones are ignored. */
+  var HV = { bytes: 2e6, clips: 60, clip: 180, captions: 5000, words: 20000, day: 86400 };
+  function hvBad(msg) { return Object.assign(new Error(msg), { uiApi: true, expected: true }); }
+  function hvText(v, n) { return typeof v === 'string' ? v.slice(0, n * 4).replace(/[\u0000-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim() : ''; }
+  function hvSpans(list, most, text, n) {
+    var out = [];
+    (Array.isArray(list) ? list.slice(0, most) : []).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var s = x.start, e = x.end, ok = typeof s === 'number' && typeof e === 'number' && isFinite(s) && isFinite(e) && s >= 0 && e > s && e <= HV.day;
+      if (ok) out.push({ start: s, end: e, text: hvText(x[text], n) });
+    });
+    return out.sort(function (a, b) { return a.start - b.start; });
+  }
+  RS.readHandover = function (text) {
+    var d; try { d = JSON.parse(String(text).replace(/^\ufeff/, '')); } catch (e) { throw hvBad('That settings file is damaged. Save it again in VideoBlog Buddy, or drop the video on its own.'); }
+    if (!d || typeof d !== 'object' || d.format !== 'videoblogbuddy.handover') throw hvBad('That file isn\'t a settings file from VideoBlog Buddy. Its name ends in .reelstuber.json.');
+    if (typeof d.version === 'number' && d.version > 1) throw hvBad('This settings file comes from a newer VideoBlog Buddy than this page knows. Reload the page and try again, or drop the video on its own.');
+    if (d.version !== 1) throw hvBad('That settings file has no version this page knows. Save it again in VideoBlog Buddy, or drop the video on its own.');
+    var tags = [], len = 0;
+    hvText(d.hashtags, 300).split(/[\s,]+/).forEach(function (t) {
+      t = '#' + t.replace(/^#+/, '');
+      if (/^#[\p{L}\p{N}\p{M}_]{1,60}$/u.test(t) && tags.indexOf(t) < 0 && tags.length < 15 && len + t.length < 290) { tags.push(t); len += t.length + 1; }
+    });
+    return { title: hvText(d.title, 100), video: hvText(d.video, 200), seconds: typeof d.seconds === 'number' && d.seconds > 0 && d.seconds <= HV.day ? d.seconds : 0,
+      aspect: ['9:16', '1:1', '4:5', '16:9'].indexOf(d.aspect) >= 0 ? d.aspect : '9:16', handle: hvText(d.handle, 40).replace(/[^\p{L}\p{N}\p{M}._@-]/gu, ''), hashtags: tags.join(' '),
+      clips: hvSpans(d.clips, HV.clips, 'title', 100).filter(function (c) { return c.end - c.start >= 1; }),
+      captions: hvSpans(d.captions, HV.captions, 'text', 500).filter(function (c) { return c.text; }) };
+  };
+  function startHandover(file, h) {
+    var words = [];
+    h.captions.forEach(function (c) { if (words.length < HV.words) words.push.apply(words, RS.spread(c.text, c.start, c.end)); });
+    words = words.slice(0, HV.words);
+    return RS.startProject(file, { title: h.title, transcript: words.length ? { source: 'videoblog', words: words } : null, clips: function (dur) {
+      var list = h.clips.length ? h.clips : [{ start: 0, end: dur, text: h.title }];
+      return list.map(function (c, i) {
+        var clip = { start: c.start, end: Math.min(c.end, dur, c.start + HV.clip), title: c.text || 'Clip ' + (i + 1), label: h.clips.length ? '📑 Chapter' : '', source: h.clips.length ? 'chapter' : 'manual',
+          style: RS.styleFor(Object.assign({ aspect: h.aspect, hook: c.text.slice(0, 90) }, h.handle ? { handle: h.handle } : {})) };
+        if (h.hashtags) clip.post = { caption: RS.postCopy(clip, words, RS.kit, i).caption, hashtags: h.hashtags };
+        return clip;
+      }).filter(function (c) { return c.end - c.start >= 1; });
+    } });
+  }
+  function handoverModal(h, file) {
+    var SHAPES = [['9:16', '9:16 Reels, TikTok, Shorts'], ['4:5', '4:5 Feed'], ['1:1', '1:1 Square'], ['16:9', '16:9 Wide']], long = h.clips.filter(function (c) { return c.end - c.start > HV.clip; }).length;
+    var rows = [['Clips', h.clips.length ? h.clips.length + ': ' + h.clips.slice(0, 4).map(function (c) { return c.text || RS.fmt(c.start); }).join(', ') + (h.clips.length > 4 ? ' and ' + (h.clips.length - 4) + ' more' : '') + (long ? '. Clips over 3 minutes are shortened to that.' : '') : 'None in the file. The video becomes one clip, up to 3 minutes.'],
+      ['Captions', h.captions.length ? UI.plural(h.captions.length, 'line') : 'None in the file'], ['Handle', h.handle || 'None in the file'], ['Hashtags', h.hashtags || 'None in the file']];
+    var m = UI.modal('<h2>Settings from VideoBlog Buddy</h2><p class="muted">This is what comes along. You can change all of it later.</p><form class="ui-stack">' +
+      '<label class="ui-field"><span>Project name</span><input type="text" name="title" maxlength="100" value="' + esc(h.title) + '"></label>' +
+      '<label class="ui-field"><span>Shape of the clips</span><select name="aspect">' + SHAPES.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === h.aspect ? ' selected' : '') + '>' + s[1] + (s[0] === h.aspect ? ' (in the file)' : '') + '</option>'; }).join('') + '</select></label>' +
+      '<dl class="hv-list">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '<div><dt>Video</dt><dd data-hv-video></dd></div></dl>' +
+      '<p class="hv-warn" role="status" data-hv-warn hidden></p>' +
+      '<div class="ui-row end"><button type="button" class="ui-btn ghost" data-close>Cancel</button><label class="ui-btn" data-hv-pick>' + UI.icon('film') + '<span></span><input type="file" accept="video/*,.mkv,.mov" class="hv-file"></label><button class="ui-btn primary">' + UI.icon('scissors') + 'Make the project</button></div></form>');
+    var el = m.el, form = el.querySelector('form'), warn = el.querySelector('[data-hv-warn]');
+    function show() {
+      var mine = file;
+      el.querySelector('[data-hv-video]').textContent = file ? file.name : 'Not chosen yet' + (h.video ? ': ' + h.video : '');
+      el.querySelector('[data-hv-pick] span').textContent = file ? 'Other video' : 'Choose the video';
+      form.querySelector('.primary').disabled = !file; warn.hidden = true;
+      if (file) RS.media.probe(file).then(function (meta) {
+        if (mine !== file || !h.seconds || Math.abs(meta.duration - h.seconds) < 3) return;
+        warn.textContent = 'These settings were made for a video of ' + RS.fmt(h.seconds) + '. This one is ' + RS.fmt(meta.duration) + ' long, so clips and captions may sit in the wrong place.'; warn.hidden = false;
+      }, function (e) { if (mine === file) { warn.textContent = e.message || 'That video didn\'t open.'; warn.hidden = false; } });
+    }
+    form.querySelector('.hv-file').addEventListener('change', function (e) { if (e.target.files[0]) { file = e.target.files[0]; show(); } });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); if (!file) return;
+      var v = UI.formData(form); m.close();
+      startHandover(file, Object.assign({}, h, { title: v.title.trim() || h.title, aspect: v.aspect }));
+    });
+    show();
+  }
+  /* What was dropped or chosen in the Studio: a video, or a video with its settings file (in any order, the .srt beside them too). */
+  RS.openFiles = function (list) {
+    var files = Array.prototype.slice.call(list || []), sets = files.filter(function (f) { return /\.json$/i.test(f.name || ''); });
+    var vids = files.filter(function (f) { return !/\.(json|srt|vtt)$/i.test(f.name || ''); });
+    if (!sets.length) {
+      if (vids.length > 1) UI.toast('One video at a time: opening ' + vids[0].name + '.');
+      return RS.startProject(vids[0] || files[0]);
+    }
+    if (sets[0].size > HV.bytes) { UI.toast('That settings file is far too big to be one from VideoBlog Buddy.', 'error'); return Promise.resolve(); }
+    return sets[0].text().then(function (t) { handoverModal(RS.readHandover(t), vids[0] || null); }).catch(function (e) { UI.toast(e.expected ? e.message : 'That settings file can\'t be read.', 'error'); if (!e.expected) console.error(e); });
   };
   RS.startSample = function () {
     return RS.sample().then(function (s) {
@@ -353,7 +442,7 @@
     /* ---------- captions for the whole project */
     function captionsModal() {
       var n = words().length, src = P.transcript && P.transcript.source;
-      var m = UI.modal('<h2>Captions</h2><p class="muted">' + (n ? 'This project has <b>' + UI.plural(n, 'word') + '</b> of captions' + (src ? ' (' + esc({ whisper: 'written on this device', srt: 'from a subtitle file', sample: 'from the sample', manual: 'typed by you' }[src] || src) + ')' : '') + '.'
+      var m = UI.modal('<h2>Captions</h2><p class="muted">' + (n ? 'This project has <b>' + UI.plural(n, 'word') + '</b> of captions' + (src ? ' (' + esc({ whisper: 'written on this device', srt: 'from a subtitle file', sample: 'from the sample', videoblog: 'from VideoBlog Buddy', manual: 'typed by you' }[src] || src) + ')' : '') + '.'
         : 'No captions yet. Pick a way to add them: they show up on every clip, word by word.') + '</p>' +
         '<div class="ui-stack"><div class="ui-card flat tight"><h4>' + UI.icon('wand') + ' Write them on this device <span class="ui-badge">beta</span></h4>' +
         '<p class="small muted">Speech-to-text runs in your browser. The first time, it downloads a small model (about 40 MB). Your sound never leaves this device. English comes out best.</p>' +

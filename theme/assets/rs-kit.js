@@ -186,15 +186,15 @@
     applyLook: function (stJson, lookJson, key) { return JSON.stringify(RS.applyLook(JSON.parse(stJson), JSON.parse(lookJson), key)); }
   };
   /* The Studio's drop zone (Pages/Home): a <label> around a hidden file input. Dropping or choosing a file starts a
-     project (RS.startProject in rs-screens.js); the [data-sample] button inside opens the sample instead. */
+     project (RS.openFiles in rs-screens.js; a VideoBlog Buddy settings file may come with it); the [data-sample] button inside opens the sample instead. */
   RS.wireDrop = function (drop, input) {
     drop.addEventListener('click', function (e) {
       if (e.target.closest('[data-sample]')) { e.preventDefault(); RS.startSample(); }
     });
-    input.addEventListener('change', function () { RS.startProject(input.files[0]); input.value = ''; });
+    input.addEventListener('change', function () { RS.openFiles(input.files); input.value = ''; });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
-    drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) RS.startProject(f); });
+    drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files; if (f && f.length) RS.openFiles(f); });
   };
   /* Move the projects a guest made in this browser into the new account (and their kept videos). Resolves to the count. */
   RS.importLocal = function () {

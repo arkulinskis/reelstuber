@@ -23,12 +23,12 @@
 
       <label class="st-drop" anvil:dom-node="drop">
         <span class="dz-ic"><i class="ic ic-upload"></i></span>
-        <div><h2>Drop a video here</h2><p>MP4, MOV or WebM, any length. We&#39;ll find the best bits.</p></div>
+        <div><h2>Drop a video here</h2><p>MP4, MOV or WebM, any length. We&#39;ll find the best bits. From VideoBlog Buddy? Drop its settings file in with the video.</p></div>
         <div class="btns">
           <span class="ui-btn primary lg"><i class="ic ic-film"></i>Choose a video</span>
           <button type="button" class="ui-btn lime lg" data-sample>🍿 Try the sample</button>
         </div>
-        <input type="file" accept="video/*,.mkv,.mov" anvil:dom-node="file" hidden>
+        <input type="file" accept="video/*,.mkv,.mov,.json,.srt" multiple anvil:dom-node="file" hidden>
       </label>
       <div class="st-under">
         <button type="button" class="rs-lock nt-pill" data-net><i class="ic ic-lock"></i>Your video never leaves this device. See what does.</button>

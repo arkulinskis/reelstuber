@@ -1289,3 +1289,10 @@ anvil-dropzone { display: contents; }
 .fd.right .fd-crop { left: calc(77.5% - 15%); }
 @media (prefers-reduced-motion: reduce) { .fd-p.on .fd-mouth { animation: none; } }
 @media (max-width: 859px) { .lp-fd { order: 2; } }
+
+/* the settings file from VideoBlog Buddy (rs-screens.js, handoverModal) */
+.hv-list { margin: 0; } .hv-list div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--c-line); }
+.hv-list dt { font-weight: 600; } .hv-list dd { margin: 0; color: var(--c-muted); overflow-wrap: anywhere; }
+.hv-warn { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--c-warn-soft); color: var(--c-ink); }
+[data-hv-pick] { position: relative; } .hv-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+[data-hv-pick]:focus-within { outline: 3px solid var(--c-brand); outline-offset: 2px; }

@@ -17,6 +17,7 @@ signed out; a guest's projects live in their browser (localStorage + the video i
 
 **Studio** (`#home`)
 - Drop a video (MP4, MOV, WebM; any length) or **🍿 Try the sample** (a bundled, fictional 53 s "Snack Lab with Pip" episode with captions).
+- **From VideoBlog Buddy:** drop the video together with its `.reelstuber.json` settings file (`videoblogbuddy.handover`, version 1): title, shape, handle, hashtags, clips and captions are filled in after a look at what is in it. A file from outside: checked and capped in `RS.readHandover`.
 - Project cards, stats (reels exported, minutes saved, day streak), 8 badges (First cut, Hat trick, Ten-reel club, Caption crew, On fire, Binge cutter, Shape shifter, Tastemaker).
 
 **Project** (`#project/<id>`)
