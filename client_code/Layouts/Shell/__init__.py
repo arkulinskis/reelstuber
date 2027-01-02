@@ -42,7 +42,7 @@ class Shell(ShellTemplate):
         # phone tab bar: not on the editor (it needs the room), not for visitors on the landing / sign-in pages
         self.tabbar.visible = page != "clip" and not (not me and page in ("landing", "auth", ""))
         self.menu.visible = False
-        state.set_attr(self.brand, "href", "#home" if me else "#landing")
+        state.set_attr(self.brand, "href", "#landing")  # signed in too: the icon always opens the landing page
         links = [{"page": p, "label": label, "icon": icon, "on": p == page or (p == "home" and page in STUDIO_PAGES)}
                  for p, label, icon in router.NAV]
         self.nav_panel.items = links
